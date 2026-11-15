@@ -23,6 +23,12 @@ Identify the audience and the product's major surfaces: for example an app, CLI,
 
 These are content priorities, not mandatory boilerplate headings. Omit sections that add no useful information.
 
+## Describe the current product
+
+Write for a reader discovering the product, without the conversation or diff that produced it. Define what its concepts mean and how its workflows operate today. Do not narrate renames, removals, replacements, migrations, or comparisons with previous behavior. For example, write “A course is a structured practice regimen for improving a skill,” not “Courses are now separate from skills.”
+
+Do not promote a recently chosen default, threshold, or design decision into the introduction just because it was part of the task. Include configuration details only where they help the reader use the product; keep them in the relevant guide or reference. Change announcements and the rationale for individual edits belong in commit messages, release notes, or an existing decision record, not in the README or user guide.
+
 ## Show visual products
 
 For an app or other graphical product, use actual screenshots to explain the major screens and the progression between them. A table of screen names is not a substitute. Prefer a small representative walkthrough to an exhaustive gallery.
@@ -68,4 +74,4 @@ When the key models warrant explanation, add or update a separate data-model doc
 
 ## Finish within scope
 
-Check local links, command names and screenshot references. Run repository-required checks and follow its commit/publish rules; this skill grants no additional publication authority. Report changes to uploaded or pasted assistant-project files so the user knows exactly what needs refreshing. Do not redesign the app to make its README easier to write.
+Read the result as a newcomer: remove sentences whose main purpose is announcing a change or defending the latest design choice. Check local links, command names and screenshot references. Run repository-required checks and follow its commit/publish rules; this skill grants no additional publication authority. Report changes to uploaded or pasted assistant-project files so the user knows exactly what needs refreshing. Do not redesign the app to make its README easier to write.
