@@ -126,6 +126,7 @@ import dev.tlong.traveler.model.DayKind
 import dev.tlong.traveler.model.ItemStatus
 import dev.tlong.traveler.model.PlanItem
 import dev.tlong.traveler.model.Slot
+import dev.tlong.traveler.model.Transfer
 import dev.tlong.traveler.model.Trip
 import dev.tlong.traveler.ui.Navigator
 import dev.tlong.traveler.ui.activity.BookingDialog
@@ -160,6 +161,7 @@ private data class AddAt(val slot: Slot, val time: String?, val freeMinutes: Int
 private sealed interface Selected {
     data class Item(val index: Int) : Selected
     data class Work(val index: Int) : Selected
+    data class Leg(val transfer: Transfer) : Selected
 }
 
 private fun minutesOf(t: String?) = t?.toTime()?.let { it.hour * 60 + it.minute }
@@ -169,22 +171,31 @@ private fun durationLabel(m: Int) = if (m < 60) "$m min" else "${m / 60} h" + (i
 /** Everything on the day as calendar blocks, and the hours to draw: 08:00–22:00 at least, wider when something falls outside. */
 private fun calendarOf(trip: Trip, day: Day, blocks: List<WorkBlock>): Pair<List<CalEntry>, Span> {
     val timed = mutableListOf<CalEntry>()
+    val loose = mutableListOf<Pair<CalEntry, Slot>>()
     blocks.forEachIndexed { i, b ->
         val s = minutesOf(b.start) ?: return@forEachIndexed
         timed += CalEntry("w-$i", Span(s, (minutesOf(b.end) ?: END).takeIf { it > s } ?: END), EntryKind.WORK, "💻 Work", b.label, movable = true, tag = i)
     }
     trip.transfers.filter { it.date == day.date }.forEach { t ->
-        val s = minutesOf(t.depart) ?: return@forEach
+        val s = minutesOf(t.depart)
+        val title = "${modeEmoji(t.shownMode)} ${modeLabel(t.shownMode)}"
+        if (s == null) {
+            if (t.shownMode == "flight" || t.shownMode == "train") {
+                loose += CalEntry("t-${t.id}", Span(0, 60), EntryKind.TRANSFER, title,
+                    "Departure time unset", loose = true, tag = t) to Slot.ALLDAY
+            }
+            return@forEach
+        }
         val e = minutesOf(t.arrive)?.takeIf { it > s } ?: minOf(s + 60, END)
-        timed += CalEntry("t-${t.id}", Span(s, e), EntryKind.TRANSFER, "${modeEmoji(t.shownMode)} ${modeLabel(t.shownMode)}",
-            listOfNotNull(listOfNotNull(t.depart, t.arrive).joinToString("–"), t.details).joinToString(" · "))
+        timed += CalEntry("t-${t.id}", Span(s, e), EntryKind.TRANSFER, title,
+            listOfNotNull(listOfNotNull(t.depart, t.arrive).joinToString("–"), t.details).joinToString(" · "), tag = t)
     }
     // An overnight flight in, on the stay's first day: the hour before it lands.
     trip.stayOf(day)?.takeIf { trip.datesOf(it).firstOrNull()?.toString() == day.date }?.let { stay ->
         trip.transfers.filter { it.to == stay.id && it.date < day.date }.forEach { t ->
             val e = minutesOf(t.arrive) ?: return@forEach
             timed += CalEntry("ta-${t.id}", Span(maxOf(e - 60, 0), e), EntryKind.TRANSFER, "${modeEmoji(t.shownMode)} ${modeLabel(t.shownMode)}",
-                listOfNotNull("arrives ${t.arrive}", t.details).joinToString(" · "))
+                listOfNotNull("arrives ${t.arrive}", t.details).joinToString(" · "), tag = t)
         }
     }
     // A booking for a planned activity is drawn as that activity, at the booked time.
@@ -195,7 +206,6 @@ private fun calendarOf(trip: Trip, day: Day, blocks: List<WorkBlock>): Pair<List
         val e = minutesOf(c.end)?.takeIf { it > s } ?: minOf(s + 60, END)
         timed += CalEntry("c-${c.id}", Span(s, e), EntryKind.BOOKING, (if (c.isBooked) "🔒 " else "") + c.title, listOfNotNull(c.start, c.end).joinToString("–"), tag = c)
     }
-    val loose = mutableListOf<Pair<CalEntry, Slot>>()
     day.plan.forEachIndexed { i, item ->
         val a = trip.activity(item.activityId)
         val minutes = (a?.duration?.minutes ?: 60).coerceAtLeast(30)
@@ -431,7 +441,7 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
                             EntryKind.ACTIVITY -> selected = Selected.Item(e.tag as Int)
                             EntryKind.WORK -> selected = Selected.Work(e.tag as Int)
                             EntryKind.BOOKING -> booking = BookingTarget(e.tag as Commitment)
-                            EntryKind.TRANSFER -> {}
+                            EntryKind.TRANSFER -> selected = Selected.Leg(e.tag as Transfer)
                         }
                     },
                     onMoved = { e, start ->
@@ -500,6 +510,10 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
                 )
             }
         }
+        is Selected.Leg -> TransferDetailsDialog(
+            trip, s.transfer, onDismiss = { selected = null },
+            onLink = { url -> if (!openUrl(context, url)) scope.launch { snackbar.showSnackbar("No app can open $url") } },
+        )
         null -> {}
     }
 

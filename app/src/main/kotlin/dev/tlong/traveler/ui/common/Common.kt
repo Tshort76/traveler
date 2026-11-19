@@ -164,6 +164,20 @@ val FilterList: ImageVector = materialIcon(name = "Filled.FilterList") {
     }
 }
 
+/** Material's "open in new" arrow, which the core icon set lacks. */
+internal val OpenInNew: ImageVector = materialIcon(name = "Filled.OpenInNew") {
+    materialPath {
+        moveTo(19f, 19f); horizontalLineTo(5f); verticalLineTo(5f); horizontalLineTo(12f)
+        verticalLineTo(3f); horizontalLineTo(5f); curveTo(3.9f, 3f, 3f, 3.9f, 3f, 5f)
+        verticalLineTo(19f); curveTo(3f, 20.1f, 3.9f, 21f, 5f, 21f)
+        horizontalLineTo(19f); curveTo(20.1f, 21f, 21f, 20.1f, 21f, 19f)
+        verticalLineTo(12f); horizontalLineTo(19f); close()
+        moveTo(14f, 3f); verticalLineTo(5f); horizontalLineTo(17.59f)
+        lineTo(7.76f, 14.83f); lineTo(9.17f, 16.24f); lineTo(19f, 6.41f)
+        verticalLineTo(10f); horizontalLineTo(21f); verticalLineTo(3f); close()
+    }
+}
+
 /** "▸ 12 earlier days": the folded past of a list during a trip; tap to show or hide it. */
 @Composable
 fun EarlierRow(count: Int, noun: String, open: Boolean, onToggle: () -> Unit) {

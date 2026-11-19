@@ -30,7 +30,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.tlong.traveler.domain.Bookable
 import dev.tlong.traveler.domain.DayLoad
+import dev.tlong.traveler.domain.bookables
 import dev.tlong.traveler.domain.calendarRows
 import dev.tlong.traveler.domain.NightPair
 import dev.tlong.traveler.domain.dayLoads
@@ -41,6 +43,7 @@ import dev.tlong.traveler.domain.nightPairs
 import dev.tlong.traveler.domain.nights
 import dev.tlong.traveler.domain.start
 import dev.tlong.traveler.model.Trip
+import dev.tlong.traveler.ui.common.modeEmoji
 import dev.tlong.traveler.ui.theme.LocalStayColors
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -90,14 +93,33 @@ fun StayCalendar(trip: Trip, tint: Map<String, Color>, today: LocalDate, modifie
     }
 }
 
-/** The one key for the map's numbers and the calendar's tints: every destination in visit order, with its nights. */
+/** The calendar's color key with booked/required lodging and travel for each stay. */
 @Composable
 fun StayKey(trip: Trip, tint: Map<String, Color>, modifier: Modifier = Modifier) {
-    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val logistics = remember(trip) {
+        trip.bookables().filter { it.group == Bookable.Group.LOGISTICS && !it.resolved }
+            .sortedBy { it.type.ordinal }.groupBy { it.stayId }
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         trip.destinations.forEachIndexed { i, s ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(tint.getValue(s.id)))
-                Text("${i + 1} ${s.name} · ${s.nights}n", style = MaterialTheme.typography.labelMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(tint.getValue(s.id)))
+                    Text("${i + 1} ${s.name} · ${s.nights}n", style = MaterialTheme.typography.labelMedium)
+                }
+                val byMode = logistics[s.id].orEmpty().groupBy { booking ->
+                    if (booking.type == Bookable.Type.GROUND && booking.kind == Bookable.Kind.TRANSFER) {
+                        modeEmoji(booking.glyph)
+                    } else {
+                        booking.type.glyph
+                    }
+                }
+                byMode.forEach { (glyph, bookings) ->
+                    Text(
+                        "$glyph ${bookings.count { it.booked }}/${bookings.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
             }
         }
     }
