@@ -11,7 +11,7 @@
   const dayDiff = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000);
   const uid = () => 'planner-' + (globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2));
   function validateTrip(t) {
-    if (!t || t.format !== 'traveler-trip' || t.formatVersion !== 1 || !t.id || !t.title || !dateOK(t.startDate) || !dateOK(t.endDate) || !Array.isArray(t.stays) || !t.stays.length) throw Error('Choose a Traveler version 1 trip file.');
+    if (!t || t.format !== 'traveler-trip' || t.formatVersion !== 2 || !t.id || !t.title || !dateOK(t.startDate) || !dateOK(t.endDate) || !Array.isArray(t.stays) || !t.stays.length) throw Error('Choose a Traveler version 2 trip file.');
     for (const k of ['stays', 'transfers', 'activities', 'commitments', 'days', 'planning']) {
       if (t[k] !== undefined && !Array.isArray(t[k])) throw Error(k + ' must be a list.');
       const ids = new Set();
@@ -21,8 +21,31 @@
         ids.add(id);
       }
     }
+    const activities = new Set(), visits = new Map(), linked = new Set();
+    for (const a of t.activities || []) {
+      if (a.booking != null && (!['needed', 'onsite'].includes(a.booking.status) || a.booking.ref != null)) throw Error('Record a reservation on its visit.');
+      if (a.userStatus != null && a.userStatus !== 'wontdo') throw Error('Record completion on a visit.');
+      activities.add(a.id);
+    }
+    for (const d of t.days || []) {
+      if (!dateOK(d.date) || !Array.isArray(d.plan ?? [])) throw Error('Invalid itinerary day.');
+      for (const v of d.plan || []) {
+        if (typeof v?.id !== 'string' || !v.id.trim() || visits.has(v.id)) throw Error('Missing or duplicate visit ID.');
+        if (!activities.has(v.activityId)) throw Error('Unknown activity on visit ' + v.id);
+        if (!['morning', 'afternoon', 'evening', 'allday'].includes(v.slot) || (v.status != null && !['proposed', 'done', 'skipped'].includes(v.status))) throw Error('Invalid slot or status on visit ' + v.id);
+        if (v.seriesId != null && (typeof v.seriesId !== 'string' || !v.seriesId.trim())) throw Error('Invalid visit series.');
+        if (v.durationMinutes != null && (!Number.isInteger(v.durationMinutes) || v.durationMinutes < 1 || v.durationMinutes > 1440)) throw Error('Invalid visit duration.');
+        visits.set(v.id, {date: d.date, activityId: v.activityId});
+      }
+    }
+    for (const c of t.commitments || []) {
+      if (c.visitId == null && c.activityId == null) continue;
+      const v = visits.get(c.visitId);
+      if (!v || v.activityId !== c.activityId || v.date !== c.date || linked.has(c.visitId)) throw Error('Invalid or duplicate visit link on ' + c.id);
+      linked.add(c.visitId);
+    }
     for (const p of t.planning || []) {
-      if (!types.includes(p.type) || !['research', 'ready', 'resolved'].includes(p.status || 'research') || !/^(lodging|transfer|activity|commitment):.+$/.test(p.id)) throw Error('Invalid planning entry.');
+      if (!types.includes(p.type) || !['research', 'ready', 'resolved'].includes(p.status || 'research') || !/^(lodging|transfer|activity|visit|commitment):.+$/.test(p.id)) throw Error('Invalid planning entry.');
       if (p.options && (!Array.isArray(p.options) || p.options.some(o => !o || typeof o.name !== 'string'))) throw Error('Invalid research options.');
       if (p.fields && (typeof p.fields !== 'object' || Array.isArray(p.fields) || Object.values(p.fields).some(v => typeof v !== 'string'))) throw Error('Invalid planning fields.');
     }
@@ -39,25 +62,42 @@
   function rows(t) {
     const out = [], details = new Map((t.planning || []).map(p => [p.id, p]));
     function add(key, type, title, date, stayId, booking, extra = {}) {
-      const p = details.get(key) || {}, booked = booking?.status === 'booked';
+      const p = details.get(key) || (extra.activityId && details.get('activity:' + extra.activityId)) || {}, booked = booking?.status === 'booked';
       out.push({key, type: p.type || type, title: p.title || title, date: date || '', stayId: p.stayId || stayId || '', city: stay(t, p.stayId || stayId)?.name || 'Unassigned', bookBy: booking?.bookDaysBefore != null && date ? shift(date, -booking.bookDaysBefore) : '', status: booked ? 'booked' : p.status || 'research', ref: booking?.ref || '', url: booking?.url || '', price: clone(booking?.price), how: booking?.how || '', nextAction: p.nextAction || '', notes: p.notes || '', fields: {...clone(extra.defaultFields || {}), ...clone(p.fields || {}), ...clone(extra.nativeFields || {})}, shortNote: p.fields?.['Short note'] || '', options: clone(p.options || extra.defaultOptions || []), critical: p.critical ?? type !== 'event', flightId: p.flightId || '', journey: p.journey || '', ...extra, mode: p.fields?.Method && (!extra.mode || modes[p.fields.Method] === extra.mode) ? p.fields.Method : extra.mode || ''});
     }
     for (const s of t.stays) if (s.arrive !== s.depart) add('lodging:' + s.id, 'lodging', s.lodging?.name || 'Lodging in ' + s.name, s.arrive, s.id, s.lodging, {defaultFields: {'Address': s.lodging?.place?.address || s.lodging?.place?.query || ''}, defaultOptions: (s.lodging?.options || []).map(o => ({name: o.name, url: o.url || '', estimate: o.price ? [o.price.amount + (o.price.max ? '–' + o.price.max : ''), o.price.currency || 'USD', o.price.unit || 'total'].join(' ') : '', notes: [o.type, o.room, o.area, o.rating ? o.rating.score + ' ' + o.rating.source : '', o.pro, o.con].filter(Boolean).join(' · ')})), endDate: s.depart, start: s.lodging?.checkIn || '', end: s.lodging?.checkOut || '', sourceNotes: s.lodging?.notes || '', nativeFields: s.lodging?.place ? {Address: s.lodging.place.address || s.lodging.place.query || s.lodging.place.name || ''} : {}});
     for (const f of t.transfers || []) if (f.booking?.status !== 'onsite') add('transfer:' + f.id, f.mode === 'flight' ? 'flight' : 'transfer', (stay(t, f.from)?.name || f.from) + ' → ' + (stay(t, f.to)?.name || f.to), f.date, stay(t, f.to)?.arrive !== stay(t, f.to)?.depart ? f.to : f.from, f.booking, {defaultFields: f.mode === 'flight' ? {'Departure airport': f.fromPlace?.name || '', 'Arrival airport': f.toPlace?.name || ''} : {'Pickup': f.fromPlace?.name || '', 'Drop-off': f.toPlace?.name || ''}, start: f.depart || '', end: f.arrive || '', from: f.from, to: f.to, fromPlace: placeText(f.fromPlace), toPlace: placeText(f.toPlace), mode: f.mode || '', sourceNotes: f.details || '', nativeFields: {...(f.fromPlace ? {[f.mode === 'flight' ? 'Departure airport' : 'Pickup']: placeText(f.fromPlace)} : {}), ...(f.toPlace ? {[f.mode === 'flight' ? 'Arrival airport' : 'Drop-off']: placeText(f.toPlace)} : {})}});
-    const folded = new Set();
-    for (const a of t.activities || []) if (a.booking && a.booking.status !== 'onsite') {
-      const c = (t.commitments || []).find(c => c.activityId === a.id && c.booked);
-      const d = (t.days || []).find(d => (d.plan || []).some(p => p.activityId === a.id));
-      add('activity:' + a.id, 'event', c?.title || a.name, c?.date || d?.date, a.stayId, c ? {...a.booking, ...c, status: 'booked'} : a.booking, {start: c?.start || '', end: c?.end || '', commitmentId: c?.id, sourceNotes: c?.notes || a.practical?.booking || '', nativeFields: (c?.place || a.place) ? {'Venue / operator': placeText(c?.place || a.place)} : {}});
-      folded.add(a.id);
+    const activities = new Map((t.activities || []).map(a => [a.id, a]));
+    const linked = new Map((t.commitments || []).filter(c => c.visitId).map(c => [c.visitId, c]));
+    const scheduled = new Set();
+    function event(a, visit, date) {
+      const c = linked.get(visit?.id);
+      if (!c && (!a.booking || a.booking.status === 'onsite')) return;
+      const booking = {...a.booking, ...c, status: c?.booked ? 'booked' : 'needed'};
+      booking.url ||= a.url;
+      if (visit?.status === 'skipped' && !c?.booked) delete booking.bookDaysBefore;
+      add(visit ? 'visit:' + visit.id : 'activity:' + a.id, 'event', c?.title || a.name, date, c?.stayId || a.stayId, booking, {
+        activityId: a.id, start: c?.start || visit?.time || '', end: c?.end || '', commitmentId: c?.id,
+        sourceNotes: c?.notes || a.practical?.booking || '',
+        nativeFields: (c?.place || a.place) ? {'Venue / operator': placeText(c?.place || a.place)} : {},
+      });
     }
-    for (const c of t.commitments || []) if ((c.kind === 'booking' || c.booked) && !folded.has(c.activityId)) add('commitment:' + c.id, 'event', c.title, c.date, c.stayId, {...c, status: c.booked ? 'booked' : 'needed'}, {start: c.start || '', end: c.end || '', sourceNotes: c.notes || '', nativeFields: c.place ? {[details.get('commitment:' + c.id)?.type === 'transfer' ? 'Pickup' : 'Venue / operator']: placeText(c.place)} : {}});
+    for (const day of t.days || []) for (const visit of day.plan || []) {
+      scheduled.add(visit.activityId);
+      event(activities.get(visit.activityId), visit, day.date);
+    }
+    for (const a of activities.values()) if (!scheduled.has(a.id)) event(a);
+    for (const c of t.commitments || []) if ((c.kind === 'booking' || c.booked) && !c.visitId) add('commitment:' + c.id, 'event', c.title, c.date, c.stayId, {...c, status: c.booked ? 'booked' : 'needed'}, {start: c.start || '', end: c.end || '', sourceNotes: c.notes || '', nativeFields: c.place ? {[details.get('commitment:' + c.id)?.type === 'transfer' ? 'Pickup' : 'Venue / operator']: placeText(c.place)} : {}});
     return out;
   }
   function planning(t, row) {
     t.planning ||= [];
     let p = t.planning.find(p => p.id === row.key);
-    if (!p) { p = {id: row.key, type: row.type}; t.planning.push(p); }
+    if (!p) {
+      const idea = row.activityId && t.planning.find(p => p.id === 'activity:' + row.activityId);
+      p = {...clone(idea), id: row.key, type: row.type};
+      t.planning.push(p);
+    }
     return p;
   }
   function validateEdit(v) {
@@ -70,12 +110,29 @@
     if (v.price?.unit === 'night' && v.type !== 'lodging') throw Error('Per-night prices are only for lodging.');
     if (v.price && (!Number.isFinite(v.price.amount) || v.price.amount < 0)) throw Error('Cost must be a nonnegative number.');
   }
+  function dayFor(t, date) {
+    t.days ||= [];
+    let day = t.days.find(d => d.date === date);
+    if (!day) {
+      day = {date};
+      t.days.push(day);
+      t.days.sort((a, b) => a.date.localeCompare(b.date));
+    }
+    return day;
+  }
   function edit(t, key, v) {
+    const row = rows(t).find(r => r.key === key); if (!row) throw Error('Arrangement no longer exists.');
+    // A visit moved in the date field keeps its lead time unless the deadline itself was edited.
+    if (row.activityId && row.bookBy && v.bookBy === row.bookBy && v.date !== row.date) {
+      v = {...v, bookBy: shift(v.date, dayDiff(row.bookBy, row.date))};
+    }
     validateEdit(v);
     if (v.stayId && !stay(t, v.stayId)) throw Error('Choose a stay from this trip.');
     if (v.flightId && !(t.transfers || []).some(f => f.id === v.flightId && f.mode === 'flight')) throw Error('Linked flight no longer exists.');
-    const row = rows(t).find(r => r.key === key); if (!row) throw Error('Arrangement no longer exists.');
     const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+    if (kind === 'visit' && !v.date) throw Error('A visit needs a date. Unschedule it in Traveler.');
+    if (kind === 'activity' && !v.date && (v.status === 'booked' || v.start || v.end || v.ref)) throw Error('Choose a date for this visit first.');
+    if (row.activityId && v.date && v.date !== row.date && (v.date < t.startDate || v.date > t.endDate)) throw Error('Choose a visit date within this trip.');
     const p = planning(t, row);
     Object.assign(p, {type: v.type, title: kind === 'transfer' ? v.title.trim() : undefined, status: v.status === 'booked' ? 'research' : v.status, stayId: v.stayId || undefined, critical: v.critical, nextAction: v.nextAction || undefined, notes: v.notes || undefined, fields: clone(v.fields || {}), options: clone(v.options || []), flightId: v.flightId || undefined, journey: v.journey || undefined});
     if (v.shortNote) p.fields['Short note'] = v.shortNote.trim(); else delete p.fields['Short note'];
@@ -88,6 +145,15 @@
       return out;
     }
     function mark(o, fields) { o.userEdited = [...new Set([...(o.userEdited || []), ...fields])]; }
+    function saveCommitment(c, place = c.place) {
+      const label = v.type === 'transfer' ? 'Pickup' : 'Venue / operator';
+      const b = booking(c); delete b.status;
+      Object.assign(c, b, {title: v.title.trim(), date: v.date, stayId: v.stayId || undefined, start: v.start || undefined, end: v.end || undefined, booked: v.status === 'booked', notes: v.sourceNotes || undefined, place: updatePlace(v.fields?.[label], place)});
+      delete p.fields[label];
+      // Object.assign cannot remove optional fields cleared in the form.
+      for (const k of ['ref', 'url', 'price', 'bookDaysBefore', 'priority']) if (!(k in b)) delete c[k];
+      mark(c, ['title', 'date', 'stayId', 'start', 'end', 'booked', 'ref', 'url', 'price', 'bookDaysBefore', 'notes', 'place']);
+    }
     if (kind === 'lodging') {
       const s = stay(t, id);
       // Stay dates are itinerary boundaries, not just booking fields.
@@ -103,28 +169,41 @@
       f.details = v.sourceNotes || undefined;
     } else if (kind === 'commitment') {
       const c = t.commitments.find(c => c.id === id); if (!v.date) throw Error('An arrangement needs a travel date.');
-      const b = booking(c); delete b.status;
-      Object.assign(c, b, {title: v.title.trim(), date: v.date, stayId: v.stayId || undefined, start: v.start || undefined, end: v.end || undefined, booked: v.status === 'booked', notes: v.sourceNotes || undefined, place: updatePlace(v.fields?.[v.type === 'transfer' ? 'Pickup' : 'Venue / operator'], c.place)});
-      delete p.fields[v.type === 'transfer' ? 'Pickup' : 'Venue / operator'];
-      // Object.assign cannot remove optional fields cleared in the form.
-      for (const k of ['ref', 'url', 'price', 'bookDaysBefore', 'priority']) if (!(k in b)) delete c[k];
-      mark(c, ['title', 'date', 'stayId', 'start', 'end', 'booked', 'ref', 'url', 'price', 'bookDaysBefore', 'notes', 'place']);
+      saveCommitment(c);
+    } else if (!v.date) {
+      // Until a date is chosen these are default instructions for the idea.
+      const a = t.activities.find(a => a.id === id);
+      a.name = v.title.trim(); a.booking = booking(a.booking);
+      a.place = updatePlace(v.fields?.['Venue / operator'], a.place);
+      delete p.fields['Venue / operator'];
+      a.practical = {...a.practical, booking: v.sourceNotes || undefined};
+      mark(a, ['name', 'booking', 'place', 'practical']);
     } else {
-      const a = t.activities.find(a => a.id === id); a.name = v.title.trim(); a.booking = booking(a.booking); a.place = updatePlace(v.fields?.['Venue / operator'], a.place); delete p.fields['Venue / operator']; mark(a, ['name', 'booking', 'place']);
-      const linked = (t.commitments || []).filter(c => c.activityId === id);
-      if (v.status !== 'booked') { a.practical = {...a.practical, booking: v.sourceNotes || undefined}; mark(a, ['practical']); }
-      for (const c of linked) { c.booked = v.status === 'booked'; mark(c, ['booked']); }
-      if (v.status === 'booked') {
-        if (!v.date) throw Error('A booked activity needs a date.');
-        let c = linked[0]; if (!c) { c = {id: uid(), kind: 'booking', activityId: id, origin: 'user'}; (t.commitments ||= []).push(c); }
-        Object.assign(c, {title: v.title, date: v.date, stayId: v.stayId || a.stayId, start: v.start || undefined, end: v.end || undefined, ref: v.ref || undefined, url: v.url || undefined, price: clone(v.price), notes: v.sourceNotes || undefined, place: clone(a.place), booked: true});
-      } else if (v.date !== row.date) {
-        if (v.date) {
-          let d = (t.days || []).find(d => d.date === v.date);
-          if (!d) { d = {date: v.date, stayId: v.stayId || a.stayId, plan: []}; (t.days ||= []).push(d); }
-          if (!(d.plan || []).some(x => x.activityId === id)) { (d.plan ||= []).push({activityId: id, slot: 'morning'}); mark(d, ['plan']); }
+      const a = t.activities.find(a => a.id === row.activityId);
+      const from = row.date && dayFor(t, row.date), to = dayFor(t, v.date);
+      const visit = from ? from.plan.find(x => x.id === id) : {id: uid(), activityId: a.id, slot: a.bestTime?.[0] || 'allday'};
+      if (from !== to) {
+        if (from) { from.plan = from.plan.filter(x => x.id !== visit.id); mark(from, ['plan']); }
+        (to.plan ||= []).push(visit);
+        mark(to, ['plan']);
+        key = p.id = 'visit:' + visit.id;
+      }
+      if (v.start !== row.start) {
+        visit.time = v.start || undefined;
+        if (v.start) visit.slot = v.start < '12:00' ? 'morning' : v.start < '17:00' ? 'afternoon' : 'evening';
+        mark(to, ['plan']);
+      }
+      // Research-only edits belong in planning. Reservation facts belong to this visit alone.
+      const changed = ['title', 'stayId', 'end', 'price', 'ref', 'url', 'sourceNotes'].some(k => !eq(row[k], v[k]))
+        || (v.bookBy && row.bookBy ? dayDiff(v.date, v.bookBy) !== dayDiff(row.date, row.bookBy) : v.bookBy !== row.bookBy)
+        || row.fields['Venue / operator'] !== v.fields?.['Venue / operator'];
+      if (row.commitmentId || v.status === 'booked' || changed) {
+        let c = (t.commitments || []).find(c => c.visitId === visit.id);
+        if (!c) {
+          c = {id: uid(), kind: 'booking', activityId: a.id, visitId: visit.id, origin: 'user'};
+          (t.commitments ||= []).push(c);
         }
-        for (const d of t.days || []) if (d.date !== v.date && (d.plan || []).some(x => x.activityId === id)) { d.plan = d.plan.filter(x => x.activityId !== id); mark(d, ['plan']); }
+        saveCommitment(c, c.place || a.place);
       }
     }
     delete t.validated;
@@ -146,7 +225,7 @@
     if (!statuses.includes(status)) throw Error('Choose a valid status.');
     const row = rows(t).find(r => r.key === key);
     if (!row) throw Error('Arrangement no longer exists.');
-    if (key.startsWith('activity:')) return edit(t, key, {...row, status});
+    if (key.startsWith('activity:') || key.startsWith('visit:')) return edit(t, key, {...row, status});
     const p = planning(t, row);
     p.status = status === 'booked' ? 'research' : status;
     const [kind, id] = key.split(':');
@@ -211,6 +290,31 @@
     return v;
   };
   const eq = (a, b, key) => JSON.stringify(clean(a, key)) === JSON.stringify(clean(b, key));
+  // Compare each visit once, even when it has crossed day boundaries. The reservation
+  // travels with that visit so deleting a visit and editing its booking is one conflict.
+  function forMerge(source) {
+    const t = clone(source);
+    const reservations = new Map((t.commitments || []).filter(c => c.visitId).map(c => [c.visitId, c]));
+    if (t.commitments) t.commitments = t.commitments.filter(c => !c.visitId);
+    t.visits = [];
+    for (const day of t.days || []) {
+      for (const visit of day.plan || []) {
+        const reservation = reservations.get(visit.id);
+        if (reservation) delete reservation.date;
+        t.visits.push({...visit, date: day.date, reservation});
+      }
+      delete day.plan;
+    }
+    return t;
+  }
+  function regroup(t) {
+    for (const {date, reservation, ...visit} of t.visits || []) {
+      (dayFor(t, date).plan ||= []).push(visit);
+      if (reservation) (t.commitments ||= []).push({...reservation, date});
+    }
+    delete t.visits;
+    return t;
+  }
   function merge(base, local, phone, choices = {}) {
     validateTrip(phone); if (phone.id !== local.id) throw Error('This export belongs to a different trip.');
     if (!base) throw Error('No exchange baseline. Open the phone export as a new project first.');
@@ -220,24 +324,30 @@
     function walk(b, l, p, path, key = '') {
       if (eq(l, p, key) || eq(b, p, key)) return clone(l);
       if (eq(b, l, key)) return clone(p);
-      if ([b, l, p].every(v => v && typeof v === 'object' && !Array.isArray(v))) {
+      // Confirm which schedule to keep when a visit moved on one device while
+      // the other recorded a reservation for its original date or time.
+      const moved = v => v.date !== b.date || v.time !== b.time;
+      const changedBooking = key === 'visit' && b && l && p && !b.reservation?.booked
+        && (l.date !== p.date || l.time !== p.time)
+        && ((l.reservation?.booked && moved(p)) || (p.reservation?.booked && moved(l)));
+      if (!changedBooking && [b, l, p].every(v => v && typeof v === 'object' && !Array.isArray(v))) {
         const out = {};
         for (const k of new Set([...Object.keys(b), ...Object.keys(l), ...Object.keys(p)])) {
           const v = walk(b[k], l[k], p[k], path + '/' + k, k); if (v !== undefined) out[k] = v;
         }
         return out;
       }
-      if ([b, l, p].every(v => v === undefined || Array.isArray(v)) && ['stays', 'transfers', 'activities', 'commitments', 'days', 'planning'].includes(key)) {
+      if ([b, l, p].every(v => v === undefined || Array.isArray(v)) && ['stays', 'transfers', 'activities', 'commitments', 'days', 'visits', 'planning'].includes(key)) {
         const id = key === 'days' ? 'date' : 'id', maps = [b, l, p].map(v => new Map((v || []).map(x => [x[id], x]))), out = [];
         for (const k of new Set([...maps[1].keys(), ...maps[2].keys(), ...maps[0].keys()])) {
-          const v = walk(maps[0].get(k), maps[1].get(k), maps[2].get(k), path + '/' + k); if (v !== undefined) out.push(v);
+          const v = walk(maps[0].get(k), maps[1].get(k), maps[2].get(k), path + '/' + k, key === 'visits' ? 'visit' : ''); if (v !== undefined) out.push(v);
         }
         return out;
       }
       conflicts.push({path, local: clone(l), phone: clone(p)});
       return clone(choices[path] === 'phone' ? p : l);
     }
-    const trip = walk(base, local, phone, 'trip'); delete trip.validated; delete trip.exportedFrom;
+    const trip = regroup(walk(forMerge(base), forMerge(local), forMerge(phone), 'trip')); delete trip.validated; delete trip.exportedFrom;
     trip.revision = Math.max(local.revision || 1, phone.revision || 1);
     return {trip, conflicts};
   }
@@ -258,7 +368,7 @@
       }
     }
     t.revision = Math.max(t.revision || 1, project.lastExchange?.revision || 1) + 1;
-    t.generatedAt = new Date().toISOString(); t.generatedBy = 'Traveler desktop planner'; delete t.validated; delete t.exportedFrom; return t;
+    t.generatedAt = new Date().toISOString(); t.generatedBy = 'Traveler desktop planner'; delete t.validated; delete t.exportedFrom; return validateTrip(t);
   }
   const api = {clone, types, statuses, dateOK, shift, validateTrip, openProject, rows, edit, setStatus, setNote, add, coverage, addAirportJourneys, merge, exportTrip};
   globalThis.PlannerCore = api;

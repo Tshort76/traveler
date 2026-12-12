@@ -109,6 +109,7 @@ import dev.tlong.traveler.ui.activity.OverlayHost
 import dev.tlong.traveler.ui.activity.Overlays
 import dev.tlong.traveler.ui.activity.NewEntryRequest
 import dev.tlong.traveler.ui.activity.PlaceRequest
+import dev.tlong.traveler.ui.activity.ActivityTarget
 import dev.tlong.traveler.ui.activity.rememberOverlays
 import dev.tlong.traveler.ui.common.byRecommendation
 import dev.tlong.traveler.ui.common.marked
@@ -167,11 +168,6 @@ private fun StayContent(session: TripSession, trip: Trip, stay: Stay, initialTab
                         if (restore) bulk("Restore ${selection.size}", "${selection.size} back in the running") { t, ids -> Edits.setUserStatus(t, ids, null) }
                         else bulk("Won't do ${selection.size}", "${selection.size} marked won't do") { t, ids -> Edits.setUserStatus(t, ids, USER_WONT_DO) }
                     }) { Text("👎", Modifier.semantics { contentDescription = if (restore) "Undo won't do" else "Won't do" }) }
-                    val undone = Edits.doneIds(trip).containsAll(selection)
-                    IconButton(onClick = {
-                        if (undone) bulk("Not done ${selection.size}", "${selection.size} no longer done") { t, ids -> Edits.setDone(t, ids, false) }
-                        else bulk("Done ${selection.size}", "${selection.size} marked done") { t, ids -> Edits.setDone(t, ids, true) }
-                    }) { Text("✅") }
                     IconButton(onClick = {
                         bulk("Delete ${selection.size}", "Deleted ${selection.size} ${if (selection.size == 1) "activity" else "activities"}") { t, ids -> Edits.deleteActivities(t, ids) }
                     }) { Icon(Icons.Default.Delete, "Delete") }
@@ -213,7 +209,7 @@ private fun StayContent(session: TripSession, trip: Trip, stay: Stay, initialTab
 }
 
 @Composable
-private fun ItineraryTab(trip: Trip, stay: Stay, work: WorkPlan, onDay: (String) -> Unit, onActivity: (String) -> Unit) {
+private fun ItineraryTab(trip: Trip, stay: Stay, work: WorkPlan, onDay: (String) -> Unit, onActivity: (ActivityTarget) -> Unit) {
     // The stay's days, then the day it is left, which belongs to the next stay.
     val own = remember(trip, stay.id) { trip.datesOf(stay) }
     val leaving = stay.departDate.takeIf { it !in own && it in trip.dates() }
@@ -241,7 +237,7 @@ private fun ItineraryTab(trip: Trip, stay: Stay, work: WorkPlan, onDay: (String)
 }
 
 @Composable
-private fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, date: LocalDate, isToday: Boolean, leaving: Boolean, onClick: () -> Unit, onActivity: (String) -> Unit) {
+private fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, date: LocalDate, isToday: Boolean, leaving: Boolean, onClick: () -> Unit, onActivity: (ActivityTarget) -> Unit) {
     val day = trip.day(date.toString())
     val kind = DayKind.of(day?.kind)
     val blocks = if (leaving) emptyList() else workPlan.blocksOn(date.toString(), workHoursOn(stay, date))
@@ -262,7 +258,7 @@ private fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, date: Local
         }
         rows.forEachIndexed { i, row ->
             TimelineRow(row, i == 0, i == rows.lastIndex) {
-                if (row.activityId == null) onClick() else onActivity(row.activityId)
+                if (row.activityId == null) onClick() else onActivity(ActivityTarget(row.activityId, row.visitId))
             }
         }
     }
@@ -277,15 +273,16 @@ internal data class ItineraryRow(
     val rating: String? = null,
     val status: String? = null,
     val minute: Int = minuteOf(time) ?: 0,
+    val visitId: String? = null,
 )
 
 /** Order fixed events by local time. Flexible items keep their slot and never display a guessed time. */
 internal fun itineraryRows(trip: Trip, stay: Stay, date: LocalDate, leaving: Boolean): List<ItineraryRow> {
     val key = date.toString()
     val plan = trip.day(key)?.plan.orEmpty().filter { !leaving || trip.activity(it.activityId)?.stayId == stay.id }
-    val planned = plan.map { it.activityId }.toSet()
+    val planned = plan.map { it.id }.toSet()
     val commitments = trip.commitments.filter { it.date == key }
-    val linked = commitments.filter { it.activityId in planned }.associateBy { it.activityId }
+    val linked = commitments.filter { it.visitId in planned }.associateBy { it.visitId }
     val rows = mutableListOf<ItineraryRow>()
     // A flight that departed the previous night belongs on the arrival day too.
     val arrivals = if (date == trip.datesOf(stay).firstOrNull()) trip.transfers.filter { it.to == stay.id && it.date < key } else emptyList()
@@ -310,11 +307,11 @@ internal fun itineraryRows(trip: Trip, stay: Stay, date: LocalDate, leaving: Boo
             else -> null
         }
         val slot = Slot.of(item.slot)
-        val time = linked[a.id]?.start ?: item.time
-        val title = a.marked(trip.isBooked(a), showRating = false)
+        val time = linked[item.id]?.start ?: item.time
+        val title = a.marked(linked[item.id]?.isBooked == true, showRating = false)
         rows += ItineraryRow(
             time, a.tag ?: "•", title, slot.label, a.id, ratingMark(a.stars, a.isWontDo), status,
-            minuteOf(time) ?: maxOf(arrival, slot.minute),
+            minuteOf(time) ?: maxOf(arrival, slot.minute), visitId = item.id,
         )
     }
     trip.transfers.filter { it.date == key && (!leaving || it.from == stay.id) }.forEach { t ->
@@ -420,7 +417,7 @@ private fun PoolTab(trip: Trip, stay: Stay, pool: List<Activity>, overlays: Over
             items(members, key = { it.id }) { a ->
                 val add = { overlays.place = PlaceRequest(a.id, null, null, null) }
                 PoolRow(a, scheduled[a.id].orEmpty(), trip.isBooked(a), a.id in done, showTag = title == null, picked = selection?.let { a.id in it },
-                    onOpen = { if (selection != null) onPick(a.id) else overlays.detail = a.id }, onPick = { onPick(a.id) }, onAdd = add)
+                    onOpen = { if (selection != null) onPick(a.id) else overlays.detail = ActivityTarget(a.id) }, onPick = { onPick(a.id) }, onAdd = add)
             }
         }
     }
@@ -483,7 +480,7 @@ private fun PoolRow(a: Activity, plannedOn: List<String>, booked: Boolean, done:
             }
             // In select mode the add button gives way to the row's checkbox.
             if (picked != null) Checkbox(picked, onCheckedChange = { onPick() })
-            else IconButton(onClick = onAdd, modifier = Modifier.semantics { contentDescription = "Add ${a.name} to a day" }) {
+            else if (plannedOn.isEmpty()) IconButton(onClick = onAdd, modifier = Modifier.semantics { contentDescription = "Add ${a.name} to a day" }) {
                 Icon(Icons.Default.Add, null)
             }
         }

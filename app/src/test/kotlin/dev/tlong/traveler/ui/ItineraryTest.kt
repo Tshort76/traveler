@@ -27,7 +27,7 @@ class ItineraryTest {
     fun `linked reservation replaces planned time and standalone call sorts between activities`() {
         val date = stay.arriveDate.plusDays(1)
         val reservation = trip.commitments.single { it.id == "team-call" }.copy(
-            id = "walk", activityId = "avenida-alvear", start = "09:45", end = null, booked = true,
+            id = "walk", visitId = "v-avenida-alvear", activityId = "avenida-alvear", start = "09:45", end = null, booked = true,
         )
         val edited = trip.copy(commitments = trip.commitments + reservation)
         val rows = itineraryRows(edited, stay, date, leaving = false)

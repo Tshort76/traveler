@@ -18,7 +18,7 @@ class EditsTest {
 
     @Test
     fun `moving Saturday's activity to Sunday evening removes it from Saturday`() {
-        val ref = Edits.ItemRef(sat, trip.day(sat)!!.plan.indexOfFirst { it.activityId == "hito-tres-fronteras" })
+        val ref = Edits.ItemRef(sat, trip.day(sat)!!.plan.single { it.activityId == "hito-tres-fronteras" }.id)
         val moved = Edits.move(trip, ref, sun, Slot.EVENING)
         assertTrue(moved.day(sat)!!.plan.none { it.activityId == "hito-tres-fronteras" })
         val last = moved.day(sun)!!.plan.last()
@@ -28,7 +28,7 @@ class EditsTest {
 
     @Test
     fun `returning an item to the pool keeps the activity`() {
-        val removed = Edits.remove(trip, Edits.ItemRef(sat, 0))
+        val removed = Edits.remove(trip, Edits.ItemRef(sat, trip.day(sat)!!.plan.first().id))
         val id = trip.day(sat)!!.plan[0].activityId
         assertNotNull(removed.activity(id))
         assertTrue(id !in removed.scheduledIds())
@@ -54,15 +54,44 @@ class EditsTest {
     }
 
     @Test
-    fun `marking done and then not done clears both the traveler's mark and a done plan item`() {
-        val planned = trip.day(sat)!!.plan[0].activityId
-        val other = trip.activities.first { it.id != planned }.id
-        val onPlan = Edits.setStatus(trip, Edits.ItemRef(sat, 0), ItemStatus.DONE)
-        val done = Edits.setDone(onPlan, setOf(planned, other), true)
-        assertEquals(setOf(planned, other), Edits.doneIds(done))
-        val cleared = Edits.setDone(done, setOf(planned, other), false)
-        assertTrue(Edits.doneIds(cleared).isEmpty())
-        assertEquals(planned, cleared.day(sat)!!.plan[0].activityId)
+    fun `two reservations on one day remain independent`() {
+        val activity = "sendero-macuco"
+        val first = Edits.place(trip, activity, sat, Slot.MORNING, "09:00", durationMinutes = 45)
+        val both = Edits.place(first, activity, sat, Slot.AFTERNOON, "15:00", durationMinutes = 90)
+        val (am, pm) = both.placementsOf(activity).map { it.item.id }
+        val (one, id) = Edits.addBooking(both, sat, "Walk", "09:00", "10:00", null, null, activity, visitId = am)
+        val (two, _) = Edits.addBooking(one, sat, "Walk", "15:00", null, null, null, activity, visitId = pm)
+        assertEquals(60, two.visit(am)!!.item.visitMinutes(two.activity(activity), two.reservation(am)))
+        val result = Edits.deleteBooking(two, id)
+        assertNull(result.reservation(am))
+        assertEquals(45, result.visit(am)!!.item.durationMinutes)
+        assertEquals("15:00", result.reservation(pm)?.start)
+        assertEquals(90, result.visit(pm)!!.item.durationMinutes)
+        assertTrue(TripReader.read(dev.tlong.traveler.model.TripJson.encode(result)).ok)
+    }
+
+    @Test
+    fun `a finite series has independent visits and later edits skip completed or reserved dates`() {
+        val dates = listOf(sat, sun, "2026-11-09", "2026-11-10")
+        val series = Edits.schedule(trip, "sendero-macuco", dates, Slot.MORNING, "06:00", 45)
+        val visits = series.placementsOf("sendero-macuco")
+        assertEquals(4, visits.map { it.item.id }.distinct().size)
+        assertNotNull(visits.map { it.item.seriesId }.distinct().single())
+        fun ref(i: Int) = Edits.ItemRef(dates[i], visits[i].item.id)
+        val done = Edits.setStatus(series, ref(1), ItemStatus.DONE)
+        assertTrue("sendero-macuco" !in Edits.doneIds(done))
+        val (booked, id) = Edits.addBooking(done, dates[2], "Guided walk", "09:00", null, null, null,
+            "sendero-macuco", visitId = ref(2).visitId)
+        val changed = Edits.schedule(booked, "sendero-macuco", listOf(sat), Slot.MORNING, "07:00", 60, ref(0), following = true)
+        assertEquals(listOf("07:00", "06:00", "09:00", "07:00"), changed.placementsOf("sendero-macuco").map { it.item.time })
+        assertEquals(listOf(60, 45, 45, 60), changed.placementsOf("sendero-macuco").map { it.item.durationMinutes })
+        assertEquals(changed, Edits.remove(changed, ref(2)))
+        val moved = Edits.updateBooking(changed, id) { it.copy(date = sun, start = "16:00") }
+        assertEquals(4, moved.placementsOf("sendero-macuco").size)
+        assertEquals("done", moved.visit(ref(1).visitId)?.item?.status)
+        assertEquals(sun, moved.visit(ref(2).visitId)?.date)
+        assertEquals("16:00", moved.reservation(ref(2).visitId)?.start)
+        assertTrue(TripReader.read(dev.tlong.traveler.model.TripJson.encode(moved)).ok)
     }
 
     @Test
@@ -104,7 +133,7 @@ class EditsTest {
         val morning = { t: dev.tlong.traveler.model.Trip -> t.day(sun)!!.plan.filter { Slot.of(it.slot) == Slot.MORNING }.map { it.activityId } }
         // The file lists the afternoon untimed-first; loading sorts the 14:00 boat ahead.
         assertEquals(listOf("gran-aventura", "circuito-inferior"), trip.day(sun)!!.plan.filter { Slot.of(it.slot) == Slot.AFTERNOON }.map { it.activityId })
-        val superior = Edits.ItemRef(sun, trip.day(sun)!!.plan.indexOfFirst { it.activityId == "circuito-superior" })
+        val superior = Edits.ItemRef(sun, trip.day(sun)!!.plan.single { it.activityId == "circuito-superior" }.id)
         assertEquals(listOf("circuito-superior", "garganta-del-diablo"), morning(Edits.setTime(trip, superior, "07:00")))
         // A drag that puts an untimed item above a timed one snaps back.
         val dragged = Edits.setPlan(trip, sun, trip.day(sun)!!.plan.sortedBy { it.activityId != "circuito-superior" })
@@ -143,14 +172,14 @@ class EditsTest {
 
     @Test
     fun `setting a time moves the item to that time's slot`() {
-        val ref = Edits.ItemRef(sat, 0)
+        val ref = Edits.ItemRef(sat, trip.day(sat)!!.plan.first().id)
         val item = Edits.setTime(trip, ref, "19:30").day(sat)!!.plan.first { it.time == "19:30" }
         assertEquals("evening", item.slot)
     }
 
     @Test
     fun `status is stored only when it differs from planned`() {
-        val ref = Edits.ItemRef(sat, 0)
+        val ref = Edits.ItemRef(sat, trip.day(sat)!!.plan.first().id)
         val done = Edits.setStatus(trip, ref, ItemStatus.DONE)
         assertEquals("done", done.day(sat)!!.plan[0].status)
         assertNull(Edits.setStatus(done, ref, ItemStatus.PROPOSED).day(sat)!!.plan[0].status)

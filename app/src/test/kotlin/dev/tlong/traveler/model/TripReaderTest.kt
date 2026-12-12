@@ -42,6 +42,10 @@ class TripReaderTest {
     fun `every invalid fixture is refused for its own reason`() {
         val reasons = mapOf(
             "not-json" to "JSON is broken",
+            "old-version" to "format version 2",
+            "duplicate-visit" to "duplicate id",
+            "unknown-visit" to "unknown visit",
+            "bad-duration" to "durationMinutes",
             "wrong-format" to "not a Traveler trip",
             "missing-stays" to "stays",
             "bad-slot" to "must be one of morning",
@@ -65,6 +69,41 @@ class TripReaderTest {
             assertFalse(name, r.ok)
             assertTrue("$name: ${r.errors}", r.errors.any { expected in it })
         }
+    }
+
+    @Test
+    fun `reservations must match one visit by id date and activity`() {
+        val trip = Fixtures.trip("demo.trip.json")
+        val booking = trip.commitments.first { it.visitId != null }
+        fun errors(vararg links: Commitment) =
+            TripReader.read(TripJson.encode(trip.copy(commitments = links.toList()))).errors.joinToString()
+        assertTrue("visitId" in errors(booking.copy(date = trip.startDate)))
+        assertTrue("visitId" in errors(booking.copy(activityId = "palermo-soho")))
+        assertTrue("visitId" in errors(booking.copy(visitId = null)))
+        assertTrue("visitId" in errors(booking, booking.copy(id = "second")))
+        assertTrue("visitId" in errors(booking.copy(activityId = null)))
+    }
+
+    @Test
+    fun `completion and booking records belong to occurrences`() {
+        val trip = Fixtures.trip("minimal.trip.json")
+        val a = Activity("a", "denver", "Walk")
+        fun errors(activity: Activity) =
+            TripReader.read(TripJson.encode(trip.copy(activities = listOf(activity)))).errors.joinToString()
+        assertTrue("booking.status" in errors(a.copy(booking = Booking(status = "booked"))))
+        assertTrue("booking.ref" in errors(a.copy(booking = Booking(status = "needed", ref = "x"))))
+        assertTrue("userStatus" in errors(a.copy(userStatus = "done")))
+    }
+
+    @Test
+    fun `a patch can reference existing activities and replace only one slot`() {
+        val text = """{"format":"traveler-activities","formatVersion":2,"days":[{"date":"2027-10-19","mode":"replace",
+            "replaceSlot":"morning","plan":[{"id":"visit","activityId":"existing","slot":"morning"}]}]}"""
+        assertTrue(TripReader.readActivities(text).ok)
+        assertFalse(TripReader.readActivities(text.replace(":2,", ":1,")).ok)
+        assertFalse(TripReader.readActivities(text.replaceFirst("morning", "evening")).ok)
+        assertFalse(TripReader.readActivities(text.replaceFirst("replace", "upsert")).ok)
+        assertFalse(TripReader.readActivities(text.replace("plan", "typo")).ok)
     }
 
     @Test

@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Validate a Traveler trip file (traveler-trip v1), or an activities file (traveler-activities v1).
+"""Validate a Traveler trip file (traveler-trip v2), or an activities file (traveler-activities v2).
 
 Usage:
     python3 validate_trip.py trip.json [more.json ...]
     python3 validate_trip.py --complete trip.json   # also require stars, prices, priorities and booking objects
     python3 validate_trip.py --stamp trip.json      # --complete, and on OK write the "validated" stamp into the file
 
-An activities file holds new activities for a trip, written without the trip
-file: the same checks apply to each activity, except that its stayId may name a
-stay this file cannot see. Its optional days plan only the file's own activities.
+An activities patch adds activities or updates visits by id. The app checks
+references to existing stays and activities against the selected trip.
 
 Prints OK with a one-line summary, or each problem as ERROR / WARNING.
 Exits 1 when any file has an error. Errors stop the app importing the file;
@@ -206,7 +205,7 @@ def _minutes(hhmm):
 def _unique_ids(items, label, rep):
     seen = set()
     for i, it in enumerate(items):
-        if not isinstance(it, dict) or "id" not in it:
+        if not isinstance(it, dict) or not isinstance(it.get("id"), str):
             continue
         if it["id"] in seen:
             rep.error(f"{label}[{i}]", f"duplicate id '{it['id']}'")
@@ -231,6 +230,9 @@ def check_references(trip, rep, standalone=False):
     for i, item in enumerate(lst("planning")):
         if item.get("stayId") and item["stayId"] not in stay_ids:
             rep.error(f"planning[{i}].stayId", "unknown stay")
+
+    if standalone and not (acts or days):
+        rep.error("", "provide at least one activity or day")
 
     start, end = _date(trip.get("startDate")), _date(trip.get("endDate"))
     if start and end and end < start:
@@ -274,6 +276,8 @@ def check_references(trip, rep, standalone=False):
     for i, a in enumerate(acts):
         if not standalone and a.get("stayId") and a["stayId"] not in stay_ids:
             rep.error(f"activities[{i}] ({a.get('id', '?')}).stayId", f"unknown stay '{a['stayId']}'")
+        if isinstance(a.get("booking"), dict) and "ref" in a["booking"]:
+            rep.error(f"activities[{i}].booking.ref", "put the confirmation reference on a commitment linked to the visit")
         dur = a.get("duration")
         if isinstance(dur, dict) and isinstance(dur.get("maxMinutes"), int) and isinstance(dur.get("minutes"), int):
             if dur["maxMinutes"] < dur["minutes"]:
@@ -299,6 +303,8 @@ def check_references(trip, rep, standalone=False):
             rep.warn(where, "end is not after start")
 
     seen_dates = set()
+    visits = {}
+    planned = set()
     for i, day in enumerate(days):
         where = f"days[{i}] ({day.get('date', '?')})"
         d = _date(day.get("date"))
@@ -311,14 +317,41 @@ def check_references(trip, rep, standalone=False):
         if day.get("stayId") and day["stayId"] not in stay_ids:
             rep.error(f"{where}.stayId", f"unknown stay '{day['stayId']}'")
         plan = day.get("plan") if isinstance(day.get("plan"), list) else []
+        scope = day.get("replaceSlot") if standalone else None
+        if scope is not None and day.get("mode") != "replace":
+            rep.error(f"{where}.replaceSlot", "requires replace mode")
         for j, item in enumerate(plan):
             if not isinstance(item, dict):
                 continue
-            aid = item.get("activityId")
-            if aid and aid not in act_ids:
-                rep.error(f"{where}.plan[{j}]", f"unknown activity '{aid}'")
+            path = f"{where}.plan[{j}]"
+            aid, vid = item.get("activityId"), item.get("id")
+            if isinstance(aid, str):
+                planned.add(aid)
+                if not standalone and aid not in act_ids:
+                    rep.error(path, f"unknown activity '{aid}'")
+            if isinstance(vid, str):
+                if vid in visits:
+                    rep.error(path, f"duplicate visit id '{vid}'")
+                visits[vid] = (day.get("date"), aid)
+            if scope is not None and scope != item.get("slot"):
+                rep.error(path, "slot must match replaceSlot")
 
-    planned = {item.get("activityId") for day in days for item in (day.get("plan") or []) if isinstance(item, dict)}
+    linked = set()
+    for i, c in enumerate(commits):
+        vid = c.get("visitId")
+        if ("activityId" in c) != ("visitId" in c):
+            rep.error(f"commitments[{i}]", "activityId and visitId must appear together")
+        if not isinstance(vid, str):
+            continue
+        where = f"commitments[{i}].visitId"
+        if vid not in visits:
+            rep.error(where, f"unknown visit '{vid}'")
+        elif visits[vid] != (c.get("date"), c.get("activityId")):
+            rep.error(where, f"visit '{vid}' has a different date or activity")
+        elif vid in linked:
+            rep.error(where, f"another commitment already links to '{vid}'")
+        linked.add(vid)
+
     for s in stays:
         a, d = _date(s.get("arrive")), _date(s.get("depart"))
         if a and d and (d - a).days > 2:
@@ -447,10 +480,15 @@ def check_complete(trip, rep):
     old = [where for where, b in _bookings(trip) if "priority" in b]
     if old:
         rep.error(None, f"priority is replaced by bookDaysBefore (days before the date to book by): {_names(old)}")
-    booked = {c.get("activityId") for c in trip.get("commitments", []) if c.get("booked")}
+    booked = {c["visitId"] for c in trip.get("commitments", []) if c.get("booked") and c.get("visitId")}
+    visits = {}
+    for d in trip.get("days", []):
+        for item in d.get("plan", []):
+            visits.setdefault(item.get("activityId"), set()).add(item.get("id"))
     for a in acts:
         b = a.get("booking")
-        if b is not None and b.get("status") != "booked" and a.get("id") not in booked:
+        scheduled = visits.get(a.get("id"))
+        if b is not None and not (scheduled and scheduled <= booked):
             missing = [k for k in _needs(b) if k not in b]
             if missing:
                 rep.error(f"activity {a.get('id')}.booking", f"needs {' and '.join(missing)}")
@@ -484,9 +522,9 @@ def main(argv):
             failed = True
             continue
         rep, s = validate(trip, schema)
-        if complete:
+        if complete and not rep.errors:
             check_complete(trip, rep)
-        old = (trip.get("validated") or {}).get("hash")
+        old = (trip.get("validated") or {}).get("hash") if not rep.errors else None
         if old and not stamp and old != stamp_hash(text):
             rep.warn("validated", "the file changed after it was stamped; run with --stamp again")
         for e in rep.errors:

@@ -56,16 +56,99 @@ test('concurrent edits and delete-versus-edit require an explicit conflict choic
   assert.throws(() => C.merge(b, l, {...p, id: 'wrong-trip'}), /different trip/);
 });
 
-test('booking an activity creates one linked commitment and clearing a confirmation really removes it', () => {
-  const t = fixture(), row = C.rows(t).find(r => r.type === 'event' && r.status !== 'booked');
-  assert.ok(row);
-  C.edit(t, row.key, {...row, date: t.stays.find(s => s.id === row.stayId).arrive, status: 'booked', ref: 'DEMO'});
-  assert.equal(C.rows(t).filter(r => r.key === row.key).length, 1);
-  assert.equal(C.rows(t).find(r => r.key === row.key).status, 'booked');
-  const c = t.commitments.find(c => c.activityId === row.key.slice(9));
-  C.edit(t, row.key, {...C.rows(t).find(r => r.key === row.key), ref: ''});
-  assert.equal(t.commitments.find(x => x.id === c.id).ref, undefined);
-  assert.equal(t.commitments.filter(x => x.activityId === row.key.slice(9)).length, 1);
+test('only version 2 trips with unique visits and matching reservation links are accepted', () => {
+  const t = fixture(), visit = t.days.flatMap(d => d.plan || [])[0], linked = t.commitments.find(c => c.visitId);
+  assert.equal(C.openProject(t).formatVersion, 1);
+  assert.throws(() => C.openProject({...t, formatVersion: 1}), /version 2/);
+  assert.throws(() => C.openProject({...t, days: [{date: t.startDate, plan: [visit, visit]}]}), /duplicate visit/);
+  assert.throws(() => C.openProject({...t, days: [{date: t.startDate, plan: [{...visit, durationMinutes: 0}]}]}), /duration/);
+  for (const change of [{visitId: undefined}, {activityId: undefined}, {date: '1900-01-01'}]) {
+    assert.throws(() => C.openProject({...t, commitments: [{...linked, ...change}]}), /visit link/);
+  }
+  assert.throws(() => C.openProject({...t, commitments: [linked, {...linked, id: 'duplicate'}]}), /duplicate visit link/);
+  t.activities[0].booking = {status: 'booked'};
+  assert.throws(() => C.openProject(t), /reservation/);
+});
+
+test('booking an unplanned activity gives the new visit its own identity and research', () => {
+  const t = fixture(), row = C.rows(t).find(r => r.key === 'activity:tango-show');
+  const key = C.edit(t, row.key, {...row, date: '2027-10-21', start: '20:00', status: 'booked', ref: 'DEMO', notes: 'Meet by the door'});
+  const visit = t.days.find(d => d.date === '2027-10-21').plan.find(v => v.activityId === 'tango-show');
+  assert.equal(key, 'visit:' + visit.id);
+  assert.equal(visit.slot, 'evening');
+  assert.equal(C.rows(t).filter(r => r.activityId === 'tango-show').length, 1);
+  const booked = C.rows(t).find(r => r.key === key);
+  assert.equal(booked.status, 'booked');
+  assert.equal(booked.notes, 'Meet by the door');
+  assert.equal(t.activities.find(a => a.id === 'tango-show').booking.status, 'needed');
+  C.edit(t, key, {...booked, ref: ''});
+  const records = t.commitments.filter(c => c.visitId === visit.id);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].ref, undefined);
+  C.openProject(t);
+});
+
+test('moving and unbooking one dinner leaves a second dinner on the same day untouched', () => {
+  const t = fixture(), row = C.rows(t).find(r => r.activityId === 'don-julio');
+  const day = t.days.find(d => d.date === row.date);
+  const repeat = {id: 'lunch', activityId: row.activityId, slot: 'afternoon', time: '13:00', seriesId: 'dining', durationMinutes: 45};
+  day.plan.push(C.clone(repeat));
+  C.setStatus(t, 'visit:lunch', 'booked');
+  const lunch = structuredClone(t.commitments.find(c => c.visitId === 'lunch'));
+  assert.equal(lunch.ref, undefined);
+  C.edit(t, row.key, {...row, date: '2027-10-19', start: '20:00', ref: 'DINNER'});
+  assert.deepEqual(day.plan.find(v => v.id === repeat.id), repeat);
+  assert.equal(t.days.find(d => d.date === '2027-10-19').plan.find(v => 'visit:' + v.id === row.key).time, '20:00');
+  C.setStatus(t, row.key, 'research');
+  assert.equal(C.rows(t).find(r => r.key === row.key).status, 'research');
+  assert.deepEqual(t.commitments.find(c => c.visitId === 'lunch'), lunch);
+  assert.equal(C.rows(t).filter(r => r.activityId === row.activityId).length, 2);
+  C.openProject(t);
+});
+
+test('moving a visit merges with phone edits to its duration and another visit that day', () => {
+  const b = fixture(), l = C.clone(b), p = C.clone(b);
+  const row = C.rows(l).find(r => r.activityId === 'teatro-colon');
+  C.edit(l, row.key, {...row, date: '2027-10-21', start: '16:30'});
+  const day = p.days.find(d => d.date === row.date);
+  day.plan.find(v => 'visit:' + v.id === row.key).durationMinutes = 50;
+  day.plan.find(v => 'visit:' + v.id !== row.key).status = 'done';
+  const {trip, conflicts} = C.merge(b, l, p);
+  assert.deepEqual(conflicts, []);
+  assert.equal(trip.days.find(d => d.date === row.date).plan.some(v => v.status === 'done'), true);
+  const target = trip.days.find(d => d.date === '2027-10-21').plan.find(v => 'visit:' + v.id === row.key);
+  assert.equal(target.time, '16:30');
+  assert.equal(target.durationMinutes, 50);
+  assert.equal(trip.days.flatMap(d => d.plan || []).filter(v => 'visit:' + v.id === row.key).length, 1);
+  C.openProject(trip);
+});
+
+test('conflicting moves of a reservation produce one date choice for visit and booking', () => {
+  const b = fixture(), l = C.clone(b), p = C.clone(b);
+  const row = C.rows(l).find(r => r.activityId === 'don-julio');
+  C.edit(l, row.key, {...row, date: '2027-10-19'});
+  C.edit(p, row.key, {...row, date: '2027-10-20'});
+  const {conflicts} = C.merge(b, l, p);
+  assert.deepEqual(conflicts.map(c => c.path), ['trip/visits/' + row.key.slice(6) + '/date']);
+  const {trip} = C.merge(b, l, p, {[conflicts[0].path]: 'phone'});
+  assert.equal(trip.commitments.find(c => c.id === row.commitmentId).date, '2027-10-20');
+  C.openProject(trip);
+});
+
+test('new reservation versus a phone move requires a choice instead of silently shifting the booking', () => {
+  const b = fixture(), l = C.clone(b), p = C.clone(b);
+  const row = C.rows(l).find(r => r.activityId === 'teatro-colon');
+  C.setStatus(l, row.key, 'booked');
+  const day = p.days.find(d => d.date === row.date);
+  const [visit] = day.plan.splice(day.plan.findIndex(v => 'visit:' + v.id === row.key), 1);
+  p.days.find(d => d.date === '2027-10-21').plan.push(visit);
+  const {trip, conflicts} = C.merge(b, l, p);
+  assert.equal(conflicts.length, 1);
+  assert.equal(trip.commitments.find(c => c.visitId === visit.id).date, row.date);
+  const phone = C.merge(b, l, p, {[conflicts[0].path]: 'phone'}).trip;
+  assert.equal(C.rows(phone).find(r => r.key === row.key).date, '2027-10-21');
+  assert.equal(phone.commitments.some(c => c.visitId === visit.id), false);
+  C.openProject(phone);
 });
 
 test('editing lodging preserves its imported check-in and check-out times', () => {

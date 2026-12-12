@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Tshort76/traveler/schema/trip.schema.json",
-  "title": "Traveler trip file (traveler-trip v1)",
+  "title": "Traveler trip file (traveler-trip v2)",
   "description": "One trip. The human-readable contract is docs/trip-format.md; cross-reference rules (ids exist, dates in range) are checked by tools/validate_trip.py and the app.",
   "type": "object",
   "required": [
@@ -19,7 +19,8 @@
       "const": "traveler-trip"
     },
     "formatVersion": {
-      "const": 1
+      "type": "integer",
+      "const": 2
     },
     "id": {
       "$ref": "#/$defs/id"
@@ -767,7 +768,7 @@
           }
         },
         "booking": {
-          "$ref": "#/$defs/booking"
+          "$ref": "#/$defs/activityBooking"
         },
         "confidence": {
           "enum": [
@@ -801,10 +802,9 @@
         },
         "userStatus": {
           "enum": [
-            "done",
             "wontdo"
           ],
-          "description": "App-written: the traveler did it, or isn't interested."
+          "description": "App-written. Completion belongs to the individual visit."
         }
       }
     },
@@ -885,7 +885,18 @@
         },
         "userEdited": {
           "$ref": "#/$defs/userEdited"
+        },
+        "visitId": {
+          "$ref": "#/$defs/visitId"
         }
+      },
+      "dependentRequired": {
+        "activityId": [
+          "visitId"
+        ],
+        "visitId": [
+          "activityId"
+        ]
       }
     },
     "day": {
@@ -928,18 +939,18 @@
     },
     "activitiesFile": {
       "type": "object",
-      "description": "A traveler-activities file: new activities for a trip, written without the trip file. The app adds them: one already in the stay (same name) is skipped. Its days, if any, replace those dates' suggested plans. Each activity's stayId is the stay's id, or a slug of its name (\"mendoza\") when the id is unknown; tripId may be left out.",
+      "description": "Add activities, update visits by id or explicitly replace the suggestions for a day or slot.",
       "required": [
         "format",
-        "formatVersion",
-        "activities"
+        "formatVersion"
       ],
       "properties": {
         "format": {
           "const": "traveler-activities"
         },
         "formatVersion": {
-          "const": 1
+          "type": "integer",
+          "const": 2
         },
         "tripId": {
           "$ref": "#/$defs/id"
@@ -953,14 +964,13 @@
         },
         "activities": {
           "type": "array",
-          "minItems": 1,
           "items": {
             "$ref": "#/$defs/activity"
           }
         },
         "days": {
           "type": "array",
-          "description": "Drafted day plans: each replaces that date's suggested plan. Every activityId is an activity in this file.",
+          "description": "Visit activityIds can refer to this file or the target trip. Upsert is the default.",
           "items": {
             "type": "object",
             "required": [
@@ -975,6 +985,28 @@
                 "type": "array",
                 "items": {
                   "$ref": "#/$defs/planItem"
+                }
+              },
+              "mode": {
+                "enum": [
+                  "upsert",
+                  "replace"
+                ],
+                "default": "upsert"
+              },
+              "replaceSlot": {
+                "$ref": "#/$defs/slot"
+              }
+            },
+            "dependentSchemas": {
+              "replaceSlot": {
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "replace"
+                  }
                 }
               }
             }
@@ -997,15 +1029,41 @@
           ],
           "additionalProperties": false
         }
-      }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "activities"
+          ],
+          "properties": {
+            "activities": {
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "required": [
+            "days"
+          ],
+          "properties": {
+            "days": {
+              "minItems": 1
+            }
+          }
+        }
+      ]
     },
     "planItem": {
       "type": "object",
       "required": [
+        "id",
         "activityId",
         "slot"
       ],
       "properties": {
+        "id": {
+          "$ref": "#/$defs/visitId"
+        },
         "activityId": {
           "$ref": "#/$defs/id"
         },
@@ -1024,8 +1082,17 @@
         },
         "note": {
           "type": "string"
+        },
+        "seriesId": {
+          "$ref": "#/$defs/visitId"
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440
         }
-      }
+      },
+      "description": "A single visit. Its id is unique across the whole trip, including other days. Group repeated visits with a common seriesId."
     },
     "planningDetail": {
       "type": "object",
@@ -1036,7 +1103,7 @@
       "properties": {
         "id": {
           "type": "string",
-          "pattern": "^(lodging|transfer|activity|commitment):.+$"
+          "pattern": "^(lodging|transfer|activity|commitment|visit):.+$"
         },
         "type": {
           "enum": [
@@ -1106,6 +1173,50 @@
             }
           }
         }
+      }
+    },
+    "visitId": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Stable, nonblank visit or series identifier."
+    },
+    "activityBooking": {
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "needed",
+            "onsite"
+          ]
+        },
+        "url": {
+          "type": "string"
+        },
+        "bookDaysBefore": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "priority": {
+          "enum": [
+            1,
+            2,
+            3
+          ]
+        },
+        "how": {
+          "type": "string"
+        },
+        "price": {
+          "$ref": "#/$defs/price"
+        }
+      },
+      "not": {
+        "required": [
+          "ref"
+        ]
       }
     }
   }

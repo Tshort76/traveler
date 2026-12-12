@@ -55,9 +55,17 @@ flowchart LR
 </tr>
 </table>
 
+Tap an activity in the itinerary, the activity list or the day calendar to see its details, open Maps or mark the selected visit done. Tap its date to change the day, time or duration, or to unschedule it. For a confirmed visit the same row opens the reservation. Editing a record in Traveler does not contact the venue.
+
+Use **Schedule → Repeat during stay** to make a visit on each selected weekday from the start date through the stay. For an activity already on the calendar, use **⋮ → Add another visit**. Each visit can have its own time, duration, completion and reservation. The visit selector switches between them.
+
 Bookings, checklists, packing and notes are reached through the trip’s **Planning** tab. Changes save automatically and can be undone. During the trip, the app opens on today’s day when it belongs to a destination stay.
 
 *Screenshots use the demo trip. Explore it through Settings → Load the demo trip.*
+
+## Trip files
+
+Traveler uses version 2 for trips and activity patches. This release starts with a fresh local database. It leaves version 1 data in place but does not open previous trips, templates or backups. Use a version 2 file to start a trip.
 
 ## ChatGPT — the Traveler Project
 
@@ -107,7 +115,7 @@ flowchart LR
 
 Or ask: “Send the Santiago plan we just drafted for [date] to my app.”
 
-**Output:** a **Daily Activity Patch** file, `<trip-id>.<date>.activities.json`, containing the activities and dated plan—not a whole-trip revision. Open it with Traveler or use **Day → + → Import day plan…** and review the dates in the preview. You can request several days together.
+**Output:** a **Daily Activity Patch** file, `<trip-id>.<date>.activities.json`, containing the activities and dated plan—not a whole-trip revision. Open it with Traveler or use **Day → + → Import day plan…** and review the dates in the preview. You can request several days together. By default the patch adds new visits or updates matching visit IDs. Ask explicitly to replace a day or one time slot to clear its other suggestions. Completed visits, personal activities and visits with a commitment are protected.
 
 ### Revise the whole trip
 

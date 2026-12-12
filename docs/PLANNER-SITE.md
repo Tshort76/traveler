@@ -6,6 +6,16 @@ Cloudflare Worker and D1 storage. Sites owns authentication; the entire Site,
 including `/api/*`, must remain owner-private. The server relies on that access
 boundary for both signed-in browser requests and authorized Sites service calls.
 
+Both planners accept `traveler-trip` v2. The `traveler-planner` wrapper stays at
+version 1 and its `trip` and `lastExchange` must both use v2. Before publishing,
+make sure the current shared revision contains a v2 project. The planner does
+not convert older trips. The D1 revision number is independent of both file versions.
+
+Each scheduled event that needs a reservation has a row keyed by visit ID.
+Booking an unscheduled idea creates its first visit on the selected date. Moving
+or editing a reservation affects only that visit, including when multiple visits
+to the same place share a date. Phone imports match visits across dates by ID.
+
 The Site is `appgprj_6af701eadd148191af40cbbc803dbb56`:
 <https://traveler-logistics-planner.tlongushort.chatgpt.site>.
 Its separate source checkout is `out/traveler-site/`; do not stage `out/` in

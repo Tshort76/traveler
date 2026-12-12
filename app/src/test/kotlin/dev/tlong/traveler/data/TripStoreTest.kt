@@ -126,6 +126,15 @@ class TripStoreTest {
     }
 
     @Test
+    fun `a backup with old trip documents is refused before restore`() = runBlocking {
+        store.importNew(Fixtures.iguazu)
+        val backup = store.backupText("2026-10-03T00:00:00Z")
+        val old = backup.replaceFirst("\"formatVersion\": 2", "\"formatVersion\": 1")
+        val result = router.route(old, "old") as PendingImport.Invalid
+        assertTrue(result.errors.any { it.contains("format version 2") })
+    }
+
+    @Test
     fun `a backup restores trips with their edits and merge base`() = runBlocking {
         store.importNew(Fixtures.iguazu)
         val (withCustom, id) = Edits.addCustom(store.load("argentina-2026-11")!!.local, "iguazu", "Laundry")

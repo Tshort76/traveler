@@ -52,7 +52,7 @@ class CalendarEntryTest {
         val flight = entry("transfer:fly-bsas-iguazu")
         assertTrue(flight.allDay && flight.title.startsWith("Flight ") && "AEP → IGR" in flight.description!!)
 
-        val boat = entry("activity:gran-aventura")
+        val boat = entry("visit:v-gran-aventura")
         assertEquals(utc("2026-11-08T17:00:00Z") to utc("2026-11-08T18:30:00Z"), boat.begin to boat.end)
         assertTrue("Confirmation: Voucher in email" in boat.description!! && "15 minutes early" in boat.description!!)
     }

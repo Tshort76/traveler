@@ -32,18 +32,19 @@ import dev.tlong.traveler.domain.toTime
 import dev.tlong.traveler.model.Activity
 import dev.tlong.traveler.model.Commitment
 import dev.tlong.traveler.model.Price
+import dev.tlong.traveler.model.PlanItem
 import dev.tlong.traveler.ui.common.PriceField
 import dev.tlong.traveler.ui.common.rememberPriceInput
 
 /** What the booking dialog hands back; times are already normalized to HH:MM. */
 data class BookingInput(
     val date: String, val title: String, val start: String?, val end: String?, val ref: String?, val notes: String?, val activityId: String?,
-    val url: String?, val price: Price?,
+    val url: String?, val price: Price?, val visitId: String?,
 )
 
 /** Saves what [BookingDialog] returned, as a new booking or over [existing]; false if nothing changed. */
 fun saveBooking(session: TripSession, existing: Commitment?, b: BookingInput): Boolean = if (existing == null) {
-    session.edit("Add booking") { Edits.addBooking(it, b.date, b.title, b.start, b.end, b.ref, b.notes, b.activityId, b.url, b.price).first }
+    session.edit("Add booking") { Edits.addBooking(it, b.date, b.title, b.start, b.end, b.ref, b.notes, b.activityId, b.url, b.price, b.visitId).first }
 } else {
     session.edit("Edit booking") { t ->
         Edits.updateBooking(t, existing.id) {
@@ -63,16 +64,16 @@ fun saveBooking(session: TripSession, existing: Commitment?, b: BookingInput): B
 @Composable
 fun BookingDialog(
     dates: List<String>, initialDate: String, existing: Commitment?, suggestions: List<Activity>,
-    onDismiss: () -> Unit, onDelete: (() -> Unit)?, initialLinked: Activity? = null, travelers: Int = 1, onSave: (BookingInput) -> Unit,
+    onDismiss: () -> Unit, onDelete: (() -> Unit)?, initialLinked: Activity? = null, travelers: Int = 1, visit: PlanItem? = null, onSave: (BookingInput) -> Unit,
 ) {
     var date by remember { mutableStateOf(existing?.date ?: initialDate) }
     var dayMenu by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf(existing?.title ?: initialLinked?.name.orEmpty()) }
-    var start by remember { mutableStateOf(existing?.start.orEmpty()) }
+    var start by remember { mutableStateOf((existing?.start ?: visit?.time).orEmpty()) }
     var end by remember { mutableStateOf(existing?.end.orEmpty()) }
     var ref by remember { mutableStateOf(existing?.ref.orEmpty()) }
     var notes by remember { mutableStateOf(existing?.notes.orEmpty()) }
-    var url by remember { mutableStateOf(existing?.url.orEmpty()) }
+    var url by remember { mutableStateOf((existing?.url ?: initialLinked?.booking?.url).orEmpty()) }
     // A per-person estimate starts multiplied out: what is typed here is what the booking cost.
     val price = rememberPriceInput((existing?.price ?: initialLinked?.booking?.price)?.total(travelers = travelers))
     var linked by remember { mutableStateOf(suggestions.firstOrNull { it.id == existing?.activityId } ?: initialLinked) }
@@ -100,7 +101,7 @@ fun BookingDialog(
                     OutlinedTextField(end, { end = it }, label = { Text("Ends") }, singleLine = true, keyboardOptions = number,
                         isError = end.isNotBlank() && (e == null || (s != null && e <= s)), modifier = Modifier.weight(1f))
                 }
-                Box {
+                if (initialLinked == null) Box {
                     OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(linked?.let { "Suggestion: ${it.name}" } ?: "Link to a suggestion (optional)")
                     }
@@ -123,13 +124,13 @@ fun BookingDialog(
         },
         confirmButton = {
             TextButton(enabled = title.isNotBlank() && timesOk && price.ok, onClick = {
-                val endOrDuration = e ?: linked?.duration?.minutes?.let { m -> s?.toTime()?.plusMinutes(m.toLong())?.takeIf { it.hhmm() > s }?.hhmm() }
-                onSave(BookingInput(date, title.trim(), s, endOrDuration, ref, notes, linked?.id, url.trim(), price.value))
+                val endOrDuration = e ?: (visit?.durationMinutes ?: linked?.duration?.minutes)?.let { m -> s?.toTime()?.plusMinutes(m.toLong())?.takeIf { it.hhmm() > s }?.hhmm() }
+                onSave(BookingInput(date, title.trim(), s, endOrDuration, ref, notes, linked?.id, url.trim(), price.value, visit?.id))
             }) { Text("Save") }
         },
         dismissButton = {
             Row {
-                onDelete?.let { TextButton(onClick = it) { Text("Delete", color = MaterialTheme.colorScheme.error) } }
+                onDelete?.let { TextButton(onClick = it) { Text("Remove record", color = MaterialTheme.colorScheme.error) } }
                 TextButton(onClick = onDismiss) { Text("Cancel") }
             }
         },

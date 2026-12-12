@@ -22,8 +22,8 @@ class ConflictsTest {
             // Sunday's boat is booked 14:00–15:30.
             Case("guira-oga", "2026-11-08", Slot.AFTERNOON, "14:30", setOf(Kind.BOOKED)),
             Case("guira-oga", "2026-11-08", Slot.AFTERNOON, "16:00", emptySet()),
-            // The booked activity itself does not conflict with its own booking.
-            Case("gran-aventura", "2026-11-08", Slot.AFTERNOON, "14:00", setOf(Kind.ALREADY_PLANNED)),
+            // A second visit conflicts with the existing reservation.
+            Case("gran-aventura", "2026-11-08", Slot.AFTERNOON, "14:00", setOf(Kind.BOOKED, Kind.ALREADY_PLANNED)),
             // Weekday work 08:00–15:00 leaves 06:00–08:00: a 2.5-hour hike cannot fit, a 1.5-hour visit can.
             Case("sendero-macuco", "2026-11-10", Slot.MORNING, null, setOf(Kind.WORK)),
             Case("guira-oga", "2026-11-12", Slot.MORNING, null, emptySet()),
@@ -47,12 +47,12 @@ class ConflictsTest {
 
     @Test
     fun `a day lists a timed item that collides with its booking once`() {
-        val inferior = trip.day("2026-11-08")!!.plan.indexOfFirst { it.activityId == "circuito-inferior" }
+        val inferior = trip.day("2026-11-08")!!.plan.single { it.activityId == "circuito-inferior" }.id
         val moved = Edits.setTime(trip, Edits.ItemRef("2026-11-08", inferior), "14:30")
         assertEquals(1, dayWarnings(moved, LocalDate.parse("2026-11-08")).size)
         assertEquals(0, dayWarnings(trip, LocalDate.parse("2026-11-08")).size)
         // Work hours are the backdrop of a work day, not a warning.
-        val inWork = Edits.setTime(trip, Edits.ItemRef("2026-11-10", 0), "10:00")
+        val inWork = Edits.setTime(trip, Edits.ItemRef("2026-11-10", trip.day("2026-11-10")!!.plan.first().id), "10:00")
         assertEquals(0, dayWarnings(inWork, LocalDate.parse("2026-11-10")).size)
     }
 }

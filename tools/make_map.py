@@ -177,11 +177,12 @@ def overview(trip):
 def planned_days(trip):
     """Activity id → where it is planned ("Tue 19 Oct afternoon 14:30"), skipped items left out."""
     out = {}
+    starts = {c["visitId"]: c["start"] for c in trip.get("commitments", []) if c.get("visitId") and c.get("start")}
     for d in trip.get("days", []):
         for p in d.get("plan", []):
             if p.get("status") == "skipped":
                 continue
-            out.setdefault(p["activityId"], []).append(" ".join(x for x in [day_label(d["date"]), p.get("slot"), p.get("time")] if x))
+            out.setdefault(p["activityId"], []).append(" ".join(x for x in [day_label(d["date"]), p.get("slot"), starts.get(p["id"], p.get("time"))] if x))
     return out
 
 
@@ -239,8 +240,8 @@ def main():
     ap.add_argument("--out")
     args = ap.parse_args()
     trip = json.loads(Path(args.trip).read_text())
-    if trip.get("format") != "traveler-trip":
-        sys.exit(f"{args.trip} is not a traveler-trip file")
+    if trip.get("format") != "traveler-trip" or trip.get("formatVersion") != 2:
+        sys.exit(f"{args.trip} must be a traveler-trip version 2 file")
     out = Path(args.out) if args.out else Path.home() / "Downloads" / f"{trip['id']}-map.kmz"
     folders = layers(trip)
     out.write_bytes(kmz(trip.get("title") or trip["id"], folders))

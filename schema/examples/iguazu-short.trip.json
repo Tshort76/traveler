@@ -1,6 +1,6 @@
 {
   "format": "traveler-trip",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "id": "argentina-2026-11",
   "revision": 1,
   "generatedAt": "2026-10-03T18:00:00Z",
@@ -73,7 +73,7 @@
     { "id": "fly-iguazu-bsas", "from": "iguazu", "to": "bsas-2", "date": "2026-11-13", "mode": "flight", "depart": "17:30", "details": "IGR → AEP after work", "booking": { "status": "needed", "url": "https://www.aerolineas.com.ar", "bookDaysBefore": 21, "how": "Aerolíneas Argentinas or Flybondi; fares rise inside four weeks.", "price": { "amount": 90, "max": 150, "currency": "USD" } } }
   ],
   "commitments": [
-    { "id": "boat-gran-aventura", "title": "Gran Aventura boat ride", "date": "2026-11-08", "start": "14:00", "end": "15:30", "kind": "booking", "booked": true, "stayId": "iguazu", "activityId": "gran-aventura", "ref": "Voucher in email", "price": { "amount": 110, "currency": "USD" }, "notes": "Meet at the Gran Aventura stand inside the park 15 minutes early." },
+    { "id": "boat-gran-aventura", "title": "Gran Aventura boat ride", "date": "2026-11-08", "start": "14:00", "end": "15:30", "kind": "booking", "booked": true, "stayId": "iguazu", "visitId": "v-gran-aventura", "activityId": "gran-aventura", "ref": "Voucher in email", "price": { "amount": 110, "currency": "USD" }, "notes": "Meet at the Gran Aventura stand inside the park 15 minutes early." },
     { "id": "flight-home", "title": "Flight home from EZE", "date": "2026-11-15", "start": "21:00", "kind": "booking", "booked": true, "stayId": "bsas-2", "price": { "amount": 640, "currency": "USD" }, "notes": "Leave for Ezeiza by 18:00." }
   ],
   "activities": [
@@ -341,29 +341,29 @@
   ],
   "days": [
     { "date": "2026-11-05", "stayId": "bsas-1", "kind": "work", "title": "Arrive and work",
-      "plan": [{ "activityId": "cafe-tortoni", "slot": "evening" }] },
+      "plan": [{ "id": "v-cafe-tortoni", "activityId": "cafe-tortoni", "slot": "evening" }] },
     { "date": "2026-11-06", "stayId": "bsas-1", "kind": "work", "title": "Reserve at golden hour",
-      "plan": [{ "activityId": "reserva-costanera-sur", "slot": "afternoon" }, { "activityId": "don-julio", "slot": "evening", "time": "20:30" }] },
+      "plan": [{ "id": "v-reserva-costanera-sur", "activityId": "reserva-costanera-sur", "slot": "afternoon" }, { "id": "v-don-julio", "activityId": "don-julio", "slot": "evening", "time": "20:30" }] },
     { "date": "2026-11-07", "stayId": "iguazu", "kind": "travel", "title": "Fly to Iguazú",
-      "plan": [{ "activityId": "jardin-picaflores", "slot": "afternoon" }, { "activityId": "hito-tres-fronteras", "slot": "evening" }] },
+      "plan": [{ "id": "v-jardin-picaflores", "activityId": "jardin-picaflores", "slot": "afternoon" }, { "id": "v-hito-tres-fronteras", "activityId": "hito-tres-fronteras", "slot": "evening" }] },
     { "date": "2026-11-08", "stayId": "iguazu", "title": "Argentine falls", "note": "First train to the Garganta del Diablo, then the Upper Circuit; Lower Circuit before the 14:00 boat.",
       "plan": [
-        { "activityId": "garganta-del-diablo", "slot": "morning", "time": "08:00" },
-        { "activityId": "circuito-superior", "slot": "morning" },
-        { "activityId": "circuito-inferior", "slot": "afternoon" },
-        { "activityId": "gran-aventura", "slot": "afternoon", "time": "14:00" }
+        { "id": "v-garganta-del-diablo", "activityId": "garganta-del-diablo", "slot": "morning", "time": "08:00" },
+        { "id": "v-circuito-superior", "activityId": "circuito-superior", "slot": "morning" },
+        { "id": "v-circuito-inferior", "activityId": "circuito-inferior", "slot": "afternoon" },
+        { "id": "v-gran-aventura", "activityId": "gran-aventura", "slot": "afternoon", "time": "14:00" }
       ] },
     { "date": "2026-11-09", "stayId": "iguazu", "kind": "work", "title": "Work, then the market",
-      "plan": [{ "activityId": "feirinha", "slot": "evening" }] },
+      "plan": [{ "id": "v-feirinha", "activityId": "feirinha", "slot": "evening" }] },
     { "date": "2026-11-10", "stayId": "iguazu", "kind": "work",
-      "plan": [{ "activityId": "costanera-run", "slot": "afternoon" }] },
+      "plan": [{ "id": "v-costanera-run", "activityId": "costanera-run", "slot": "afternoon" }] },
     { "date": "2026-11-11", "stayId": "iguazu", "kind": "work",
-      "plan": [{ "activityId": "la-aripuca", "slot": "afternoon" }] },
+      "plan": [{ "id": "v-la-aripuca", "activityId": "la-aripuca", "slot": "afternoon" }] },
     { "date": "2026-11-12", "stayId": "iguazu", "kind": "work" },
     { "date": "2026-11-13", "stayId": "iguazu", "kind": "travel", "title": "Back to Buenos Aires" },
     { "date": "2026-11-14", "stayId": "bsas-2", "title": "Recoleta", "note": "Recoleta cemetery in the morning, El Ateneo after lunch.",
-      "plan": [{ "activityId": "recoleta-cemetery", "slot": "morning" }, { "activityId": "el-ateneo", "slot": "afternoon" }] },
+      "plan": [{ "id": "v-recoleta-cemetery", "activityId": "recoleta-cemetery", "slot": "morning" }, { "id": "v-el-ateneo", "activityId": "el-ateneo", "slot": "afternoon" }] },
     { "date": "2026-11-15", "stayId": "bsas-2", "kind": "travel", "title": "San Telmo and home", "note": "The San Telmo fair end to end, then pack for the 21:00 flight.",
-      "plan": [{ "activityId": "feria-san-telmo", "slot": "morning" }] }
+      "plan": [{ "id": "v-feria-san-telmo", "activityId": "feria-san-telmo", "slot": "morning" }] }
   ]
 }

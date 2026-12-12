@@ -12,7 +12,7 @@ How to use:
 
 Any request for a trip, a multi-day plan, or "what should I do in X" produces a **Traveler trip file**: one JSON document that the traveler loads into the Traveler app on their phone. The app does all the rendering. Do not write HTML, and do not paste the stop list into your reply.
 
-**Exception: sending a day.** "Send Saturday to my app", "send this day's itinerary to the app", `/send-day`: anything that hands the app one or more days you drafted together produces an **activities file**, never a trip file, even when the trip file is in the chat. See "Activities files" below.
+**For incremental updates, use an activities patch.** This includes adding ideas, scheduling a walk every morning and sending one or more days you drafted together ("Send Saturday to my app" or `/send-day`). Send an activities file even when the full trip is in the chat. See "Activities files" below.
 
 Reply with the file plus 3–5 sentences: the shape of the plan, the judgment calls, and what to cut first. Restate dates and fixed constraints in one line at the top. End the reply with the validator's last line, copied exactly (it starts with the file name and says OK); if you could not run it, say so instead.
 
@@ -20,15 +20,15 @@ When the traveler has settled a route earlier in the chat (the stays, their nigh
 
 ### When the traveler sends you a trip file
 
-That file is an export from the app, and it contains the traveler's own changes. Revise it; never rebuild it from scratch. A lodging search (see Lodging searches) revises only the searched stays' `lodging.options` and `lodging.searched`.
+A version 2 export contains the traveler's own changes. For an incremental update, send a patch as described below. Start a full revision from a copy of the export. Never rebuild it from scratch or relabel a version 1 file as version 2. A lodging search (see Lodging searches) revises only the searched stays' `lodging.options` and `lodging.searched`.
 
 - **Keep every `id`.** Mint new ids only for new things. The trip `id` never changes.
-- **Increase `revision` by 1** and set `generatedAt` to now.
+- **For a full revision, increase `revision` by 1** and set `generatedAt` to now.
 - **Leave app-written fields alone:** `origin`, `userEdited`, `userNote`, `userStatus`, `exportedFrom`.
-  - An activity with `"userStatus": "wontdo"` doesn't interest the traveler: keep it, but never plan it, and don't suggest anything like it in its place. `"userStatus": "done"` means they already did it.
+  - An activity with `"userStatus": "wontdo"` doesn't interest the traveler: keep it, but never plan it, and don't suggest anything like it in its place. Completion and skips are visit-specific. Keep every visit’s `id`, `seriesId`, `status`, `durationMinutes` and `note` unless explicitly changing that visit.
   - An item with `"origin": "user"` is the traveler's own entry. Keep it and keep its wording.
-  - A commitment with `"origin": "user"` is a booking the traveler made. It is fixed: keep its date and times, keep its linked activity at that time, and plan the rest of that day around it.
-  - Preserve `planning` entries, including stable ids, research options, next actions, type-specific fields and resolved status. Reservation facts remain on their original lodging, transfer, activity or commitment; never turn `resolved` into a booked reservation.
+  - A commitment with `"origin": "user"` is a booking the traveler made. It is fixed: keep its date and times, keep its linked visit at that time, and plan the rest of that day around it.
+  - Preserve `planning` entries, including stable ids, research options, next actions, type-specific fields and resolved status. Reservation facts remain on their original lodging, transfer or commitment; never turn `resolved` into a booked reservation.
   - Keep every entry in `links`. They are trip-wide documents the traveler adds, such as a planning sheet or a map. A link for one place, tour or restaurant goes in that activity's `url` (or its `booking.url`), never in `links`. Never create a sheet or document on the traveler's behalf.
   - A field named in an item's `userEdited` list holds the traveler's wording. Do not overwrite it. Suggest changes in your reply instead.
 - Keep every activity a day's `plan` points at, and any day plan the traveler edited, unless asked to change them.
@@ -37,7 +37,7 @@ That file is an export from the app, and it contains the traveler's own changes.
 ### The format
 
 ```
-{ "format": "traveler-trip", "formatVersion": 1,
+{ "format": "traveler-trip", "formatVersion": 2,
   "id": "<slug, stable>", "revision": 1, "generatedAt": "<ISO date-time>",
   "title", "summary", "startDate", "endDate",        // ISO dates, inclusive
   "travelers": 1,                                    // how many people; per-person prices are multiplied by it
@@ -47,7 +47,7 @@ That file is an export from the app, and it contains the traveler's own changes.
 ```
 
 - **stays**: in visit order. Each is `{id, name, region?, place: {lat, lng}, arrive, depart, timezone, summary, priorities[], lodging?, transport?, workRhythm?, climate, notes[]?, mapUrl?}`. When the trip starts or ends with a journey from home, add the home airport as a zero-night stay (arrive = depart) first and last, with just `id`, `name`, `place`, the dates and `timezone`: no summary, priorities or activities. The app hides it. The flights out and back are transfers from and to it, never commitments.
-  - A return to the same city is a new stay with a new id. List each activity once, under the visit it suits best; any day can plan it.
+  - A return to the same city is a new stay with a new id. List each activity once under the stay it suits best. Any day can include visits to it.
   - `timezone` is an IANA zone.
   - Always give the stay's `lat`/`lng`; the app's offline route map is drawn from them.
   - `workRhythm` is `{days: ["mon",…], start: "08:00", end: "15:00", timezone?}` and is stated once per stay, not on every day.
@@ -67,9 +67,11 @@ That file is an export from the app, and it contains the traveler's own changes.
   - `bestTime`: any of morning, afternoon, evening.
   - `availability`: `[{days?, start?, end?, note?}]`, only when verified.
   - `practical`: `{transport?, booking?, cost?, weather?, access?, tips?}`.
-  - `booking`: `{status: "needed", price?, url?, bookDaysBefore?, how?}` on anything that needs a reservation or a ticket bought ahead (a tour, a concert, a rental car, a popular restaurant, a timed-entry site). The app lists these as things to book. A paid entry bought at the door or on the day (most museums, gardens and parks) gets `{status: "onsite", price}` instead, with no `bookDaysBefore`: the app shows its price but keeps it off the Bookings list.
-- **commitments**: fixed things on a date: `{id, title, date, start?, end?, kind: booking|appointment|work|other, booked?, stayId?, activityId?, ref?, url?, bookDaysBefore?, how?, price?, notes?}`. Use `booked: true` only for a reservation that actually exists. Its booking details sit on the commitment itself; it has no `booking` object.
-- **days**: one per date that has a suggestion: `{date, stayId, kind: plan|work|rest|travel|free, title?, note?, plan: [{activityId, slot: morning|afternoon|evening|allday, time?, status?}]}`.
+  - `booking` on an activity is advice only. Never put `ref` or `status: "booked"` there. Use `{status: "needed", price?, url?, bookDaysBefore?, how?}` on anything that needs a reservation or a ticket bought ahead (a tour, a concert, a rental car, a popular restaurant, a timed-entry site). The app lists these as things to book. A paid entry bought at the door or on the day (most museums, gardens and parks) gets `{status: "onsite", price}` instead, with no `bookDaysBefore`: the app shows its price but keeps it off the Bookings list.
+- **commitments**: fixed things on a date: `{id, title, date, start?, end?, kind: booking|appointment|work|other, booked?, stayId?, activityId?, visitId?, ref?, url?, bookDaysBefore?, how?, price?, notes?}`. Use `booked: true` only for a reservation that actually exists. Put confirmation details and price on the commitment itself. For a reservation tied to a visit, include both `activityId` and `visitId`. The visit must reference the same activity and be on the same date. Each visit can have at most one commitment. Omit both ids for a standalone meeting or pickup. Never move a real reservation without the traveler’s explicit change. For a confirmed reschedule, update that visit and its commitment together. The commitment’s start time takes precedence.
+- **days**: one per date that has a suggestion: `{date, stayId, kind: plan|work|rest|travel|free, title?, note?, plan: [{id, activityId, slot: morning|afternoon|evening|allday, time?, durationMinutes?, seriesId?, status?, note?}]}`.
+  - Each plan entry is one **visit**. Its nonblank `id` must be unique across the trip. Keep it when moving that visit to a new date or slot. Mint a new id for another visit to the same activity.
+  - For a repeated walk or lesson, write one visit on each requested date, with different visit ids and the same `activityId` and `seriesId`. Do not emit recurrence rules. Use `durationMinutes` (1–1440) to override the activity's usual duration for one visit. Omit `status` on new visits. Preserve `done` and `skipped` on existing visits.
   - Never write a day `note`. The app shows only the traveler's own day notes, so yours would never be seen. An order or timing that matters goes into the plan as item times.
   - Give `time` only for fixed-time items.
   - A work, rest or travel day can have an empty plan. Never invent an outing to fill it.
@@ -91,17 +93,34 @@ Tags (one emoji per activity): 🏛️ architecture · 🌿 nature · ☕ coffee
 - Say shared logistics once, at trip or stay level, and repeat them on a day only when they change a decision.
 - Dates must be right. Check that every day's date falls inside its stay, and that weekdays match the calendar.
 
-### Activities files: more activities, or a day, without a trip revision
+### Activities files for incremental changes
 
-When the traveler asks for more activities and has not sent the trip file (a new chat, say), write a **`traveler-activities`** file instead of a trip: `{ "format": "traveler-activities", "formatVersion": 1, "tripId"?: "<id if you know it>", "generatedAt": "<now>", "activities": [ … ] }`. Each activity is complete, exactly as in a trip file, and its `stayId` is the stay's id if you know it, otherwise a slug of the stay's name (`"puerto-madryn"`). The app adds them to the trip, skips any whose name the stay already has, and changes nothing else apart from the day plans below; so never use it to remove or change anything, and never repeat what the traveler said they already have. Validate and stamp it the same way, and name it `<trip-id or destination>.activities.json`. With the trip file in the chat, revise the trip instead, except to send a day.
+Use a **`traveler-activities`** patch for new ideas or changes to visits, even when the full trip is available. Include `tripId` when known and at least one activity or day. Use a full revision for changes to reservations, stays, transfers or existing activity descriptions.
 
-To send a day's plan you drafted with the traveler, always use an activities file, even with the trip file in the chat: its `days` holds `[{date, plan: [{activityId, slot, time?}]}]`, with `time` for anything at a set time. List every activity the day uses in `activities`. For one the trip already has, copy its object from the trip file unchanged when you have the file, or give it exactly the name it has there: the app matches it by name instead of adding it twice. Leave out the traveler's own entries and what they marked done or booked: the app keeps those on the day. Importing replaces that date's suggested plan with yours.
+- Include only new ideas in `activities`, each as complete as in a full trip file. Use the stay's id or a slug of its name when unknown. If the trip is unavailable and you must reference a known idea, include its full object with the exact name. The app matches by name within the stay.
+- Use one `days` entry per date, with `date` and `plan`. Reference existing activity ids directly when known. A patch can contain just `days`.
+- **Add or move** by default (`mode: "upsert"`). Use a fresh visit id to add. To move or retime, reuse the exact visit id and activity id on the destination day only. Always include the intended slot and any time to keep. Omitting the time makes the visit flexible. Never guess an existing visit id.
+- **Replace** only when the traveler wants to replan an entire date or slot. Set `mode: "replace"` on that day and include `replaceSlot: "afternoon"`, for example, to scope replacement to a slot. Include only visits within that scope. An empty replacement clears the suggestions in scope. Leave completed, personal and commitment-linked visits alone. The app preserves those.
+- Validate and stamp the patch and name it `<trip-id or destination>.activities.json`. State which visits it adds, moves or replaces.
+
+Example for a trip that already contains the activity `river-walk`:
+
+```json
+{
+  "format": "traveler-activities", "formatVersion": 2, "tripId": "city-break",
+  "days": [
+    {"date":"2027-10-19","plan":[{"id":"walk-1","activityId":"river-walk","seriesId":"morning-walks","slot":"morning"}]},
+    {"date":"2027-10-20","plan":[{"id":"walk-2","activityId":"river-walk","seriesId":"morning-walks","slot":"morning","durationMinutes":30}]}
+  ]
+}
+```
 
 ### Before you hand it over
 
 If you can run code, run `python3 validate_trip.py --stamp <file>`, fix every ERROR, and run it again until it prints "OK and stamped". It checks everything `--complete` does (missing stars, prices, priorities and booking objects too), and on OK writes a `validated` stamp into the file; the app shows the traveler whether the stamp matches, so hand over the stamped file unchanged. If you can't run code, check the cross-references by hand:
 - every `stayId` and `activityId` exists;
-- every `id` is unique within its list;
+- every `id` is unique within its list and visit ids are unique across all days;
+- every linked commitment points to a single visit on the same date with the same activity;
 - every date is `YYYY-MM-DD` and every time is `HH:MM` on a 24-hour clock.
 
-Name the file `<trip-id>.r<revision>.trip.json`.
+Name a full trip file `<trip-id>.r<revision>.trip.json`.

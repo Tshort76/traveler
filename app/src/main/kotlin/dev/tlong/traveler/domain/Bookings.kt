@@ -3,6 +3,7 @@ package dev.tlong.traveler.domain
 import dev.tlong.traveler.model.Activity
 import dev.tlong.traveler.model.Commitment
 import dev.tlong.traveler.model.ItemStatus
+import dev.tlong.traveler.model.PlanItem
 import dev.tlong.traveler.model.Price
 import dev.tlong.traveler.model.Trip
 import dev.tlong.traveler.model.UNIT_NIGHT
@@ -37,6 +38,7 @@ data class Bookable(
     val glyph: String? = null,
     /** The booking record behind it: the commitment itself, or the one booking a suggestion. */
     val record: Commitment? = null,
+    val visit: PlanItem? = null,
     val resolved: Boolean = false,
     val planningType: String? = null,
     val planningInfo: String? = null,
@@ -73,7 +75,7 @@ data class Bookable(
     val unplanned get() = kind == Kind.ACTIVITY && date == null && !booked
 
     /** The id of the stay, transfer, activity or commitment it stands for. */
-    val id get() = key.substringAfter(':')
+    val id get() = visit?.activityId ?: key.substringAfter(':')
 }
 
 private val ticketedModes = setOf("flight", "train", "bus", "boat", "ferry")
@@ -104,23 +106,30 @@ fun Trip.bookables(): List<Bookable> {
             stayId = if ((stay(t.to)?.nights ?: 0) > 0 || (stay(t.from)?.nights ?: 0) == 0) t.to else t.from,
         )
     }
-    val needsBooking = activities.filter { it.booking != null && !it.booking.isOnSite }
-    val activities = needsBooking.map { a ->
-        val c = commitments.firstOrNull { it.activityId == a.id && it.isBooked }
-        val placements = placementsOf(a.id)
-        val placed = placements.firstOrNull()
-        // Planned only to be skipped: nothing to book, so no deadline.
-        val skipped = c == null && placements.isNotEmpty() && placements.all { ItemStatus.of(it.item.status) == ItemStatus.SKIPPED }
-        Bookable(
-            "activity:${a.id}", Bookable.Kind.ACTIVITY, a.name, c?.date ?: placed?.date, time = c?.start ?: placed?.item?.time,
-            booked = c != null || a.booking?.isBooked == true, price = (c?.price ?: a.booking?.price)?.total(travelers = people),
-            rate = rate(c?.price ?: a.booking?.price), ref = c?.ref ?: a.booking?.ref,
-            url = c?.url ?: a.booking?.url ?: a.url, bookBy = if (skipped) null else bookBy(c?.date ?: placed?.date, a.booking?.bookDaysBefore, a.booking?.priority), how = a.booking?.how ?: a.practical?.booking,
-            stayId = a.stayId, glyph = a.tag, record = c,
-        )
+    val visits = days.flatMap { d -> d.plan.map { it.activityId to (d.date to it) } }.groupBy({ it.first }, { it.second })
+    val linked = commitments.filter { it.visitId != null }.associateBy { it.visitId }
+    val activities = activities.flatMap { a ->
+        val required = a.booking != null && !a.booking.isOnSite
+        val occurrences = visits[a.id].orEmpty()
+        // An unscheduled idea has a single placeholder. Once planned, each visit owns its own reservation.
+        occurrences.ifEmpty { listOf(null) }.mapNotNull { occurrence ->
+            val visit = occurrence?.second
+            val c = visit?.let { linked[it.id] }
+            if (!required && c == null) return@mapNotNull null
+            val date = occurrence?.first
+            val skipped = visit?.status == ItemStatus.SKIPPED.key && c?.isBooked != true
+            val price = c?.price ?: a.booking?.price
+            Bookable(
+                visit?.let { "visit:${it.id}" } ?: "activity:${a.id}", Bookable.Kind.ACTIVITY, c?.title ?: a.name, date,
+                time = c?.start ?: visit?.time, booked = c?.isBooked == true, price = price?.total(travelers = people),
+                rate = rate(price), ref = c?.ref, url = c?.url ?: a.booking?.url ?: a.url,
+                bookBy = if (skipped) null else bookBy(date, c?.bookDaysBefore ?: a.booking?.bookDaysBefore, c?.priority ?: a.booking?.priority),
+                how = c?.how ?: a.booking?.how ?: a.practical?.booking,
+                stayId = c?.stayId ?: a.stayId, glyph = a.tag, record = c, visit = visit,
+            )
+        }
     }
-    val folded = needsBooking.map { it.id }.toSet()
-    val bookings = commitments.filter { (it.kind == "booking" || it.isBooked) && it.activityId !in folded }.map { c ->
+    val bookings = commitments.filter { (it.kind == "booking" || it.isBooked) && it.visitId == null }.map { c ->
         Bookable(
             "commitment:${c.id}", Bookable.Kind.BOOKING, c.title, c.date, time = c.start, booked = c.isBooked,
             price = c.price?.total(travelers = people), rate = rate(c.price),
@@ -130,7 +139,7 @@ fun Trip.bookables(): List<Bookable> {
     }
     val details = planning.associateBy { it.id }
     return (lodging + transfers + activities + bookings).map { b ->
-        val p = details[b.key] ?: return@map b
+        val p = details[b.key] ?: b.visit?.let { details["activity:${it.activityId}"] } ?: return@map b
         b.copy(
             title = p.title ?: b.title, stayId = p.stayId ?: b.stayId,
             resolved = p.status == "resolved" && !b.booked, planningType = p.type,
@@ -168,7 +177,7 @@ fun Bookable.due(today: LocalDate): Boolean = !settled && bookBy != null && book
 fun Trip.dueToBook(today: LocalDate = LocalDate.now()): List<Bookable> = bookables().filter { it.due(today) }
 
 /** Booked through the plan or by the traveler, from the activity's sheet or the Bookings screen. */
-fun Trip.isBooked(a: Activity): Boolean = a.booking?.isBooked == true || commitments.any { it.activityId == a.id && it.isBooked }
+fun Trip.isBooked(a: Activity): Boolean = commitments.any { it.activityId == a.id && it.isBooked }
 
 fun Trip.bookablesOn(date: String): List<Bookable> = bookables().filter { it.date == date }
 
@@ -187,10 +196,10 @@ fun Trip.dayLoads(): Map<String, DayLoad> {
     }
     days.forEach { d ->
         d.plan.filter { ItemStatus.of(it.status) != ItemStatus.SKIPPED }.forEach { item ->
-            add(d.date, activity(item.activityId)?.let { isBooked(it) } == true)
+            add(d.date, reservation(item.id)?.isBooked == true)
         }
     }
-    commitments.filter { c -> c.kind == "booking" && day(c.date)?.plan?.none { it.activityId == c.activityId } != false }
+    commitments.filter { c -> c.kind == "booking" && c.visitId == null }
         .forEach { add(it.date, it.isBooked) }
     return loads
 }

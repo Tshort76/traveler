@@ -57,7 +57,16 @@ import dev.tlong.traveler.model.Place
 import dev.tlong.traveler.model.ItemStatus
 import dev.tlong.traveler.model.Slot
 import dev.tlong.traveler.model.Trip
-import dev.tlong.traveler.model.USER_DONE
+import dev.tlong.traveler.domain.Placement
+import dev.tlong.traveler.domain.calendarEntry
+import dev.tlong.traveler.domain.reservation
+import dev.tlong.traveler.domain.visitMinutes
+import dev.tlong.traveler.ui.common.addToCalendar
+import dev.tlong.traveler.ui.common.marked
+import dev.tlong.traveler.model.Duration
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.heightIn
 import dev.tlong.traveler.model.USER_WONT_DO
 import dev.tlong.traveler.ui.common.starLabel
 import dev.tlong.traveler.ui.overview.UrlDialog
@@ -75,16 +84,23 @@ import dev.tlong.traveler.ui.common.rich
 fun ActivitySheet(
     session: TripSession,
     trip: Trip,
-    activityId: String,
+    target: ActivityTarget,
     onDismiss: () -> Unit,
     onGoToDay: (String) -> Unit,
-    onPlace: (Activity) -> Unit,
+    onPlace: (Activity, Placement?) -> Unit,
     onEdit: (Activity) -> Unit,
     onDeleted: (Activity) -> Unit,
     onMessage: (String) -> Unit,
-    onBook: (Activity, Commitment?) -> Unit,
+    onBook: (Activity, Placement?) -> Unit,
 ) {
+    val activityId = target.activityId
     val a = trip.activity(activityId) ?: return onDismiss()
+    val visits = trip.placementsOf(activityId)
+    var selected by remember(target) { mutableStateOf(target.visitId) }
+    val visit = visits.find { it.item.id == selected }
+        ?: visits.firstOrNull { ItemStatus.of(it.item.status) == ItemStatus.PROPOSED } ?: visits.lastOrNull()
+    val record = visit?.let { trip.reservation(it.item.id) }
+    val booked = record?.isBooked == true
     val context = LocalContext.current
     val online by rememberOnline()
     val stay = trip.stay(a.stayId)
@@ -102,7 +118,7 @@ fun ActivitySheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -110,12 +126,22 @@ fun ActivitySheet(
             var more by remember { mutableStateOf(false) }
             // Secondary actions live behind ⋮ so the sheet reads as the activity, not a form.
             Row(verticalAlignment = Alignment.Top) {
-                Text(listOfNotNull(a.tag, a.name).joinToString("  "), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                Text(listOfNotNull(a.tag, marked(a.name, null, false, booked)).joinToString("  "), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 Box {
                     IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, "More for ${a.name}") }
                     DropdownMenu(more, onDismissRequest = { more = false }) {
                         DropdownMenuItem(text = { Text("Edit") }, onClick = { more = false; onEdit(a) })
-                        DropdownMenuItem(text = { Text("I booked this…") }, onClick = { more = false; onBook(a, null) })
+                        if (visit != null) {
+                            DropdownMenuItem(text = { Text("Open day") }, onClick = { more = false; onGoToDay(visit.date) })
+                            DropdownMenuItem(text = { Text("Add another visit") }, onClick = { more = false; onPlace(a, null) })
+                            val drawn = target.drawn.takeIf { visit.item.id == target.visitId }
+                            trip.calendarEntry(visit.date, visit.item, drawn)?.let { entry ->
+                                DropdownMenuItem(text = { Text("Add to calendar") }, onClick = { more = false; addToCalendar(context, entry) })
+                            }
+                        }
+                        if (!booked && (a.booking == null || a.booking.isOnSite) && record == null) {
+                            DropdownMenuItem(text = { Text("Record reservation") }, onClick = { more = false; onBook(a, visit) })
+                        }
                         listOf(USER_WONT_DO to "Won't do").forEach { (status, label) ->
                             val on = a.userStatus == status
                             DropdownMenuItem(text = { Text(if (on) "Not “${label.lowercase()}”" else "Mark “${label.lowercase()}”") }, onClick = {
@@ -136,29 +162,61 @@ fun ActivitySheet(
                     }
                 }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (a.isCustom) Pill("Your entry")
-                when (a.userStatus) {
-                    USER_DONE -> {} // the Done checkbox shows it
-                    USER_WONT_DO -> Pill("👎 Won't do")
-                    else -> starLabel(a.stars)?.let { Pill(it) }
-                }
-                a.outdoor?.let { Pill(if (it) "🌳 Outdoors" else "🏠 Indoors") }
-                a.booking?.let { b ->
-                    val what = when { trip.isBooked(a) -> "✓ Booked"; b.isOnSite -> "Pay at the door"; else -> "🎟️ Reserve ahead" }
-                    Pill(listOfNotNull(what, b.price?.let { it.rateLabel() ?: it.label() }).joinToString(" · "))
+            a.short?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+            if (visits.size > 1) {
+                var picking by remember { mutableStateOf(false) }
+                Box {
+                    TextButton(onClick = { picking = true }) {
+                        Text("Visit ${visits.indexOf(visit) + 1} of ${visits.size}  ▾")
+                    }
+                    DropdownMenu(picking, onDismissRequest = { picking = false }) {
+                        visits.forEach { v ->
+                            val c = trip.reservation(v.item.id)
+                            val status = ItemStatus.of(v.item.status)
+                            DropdownMenuItem(text = {
+                                Text(listOfNotNull(dayName(v.date), c?.start ?: v.item.time ?: Slot.of(v.item.slot).label,
+                                    status.takeIf { it != ItemStatus.PROPOSED }?.label, c?.ref).joinToString(" · "))
+                            }, onClick = { selected = v.item.id; picking = false })
+                        }
+                    }
                 }
             }
-            a.short?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-
+            val duration = if (visit == null) a.duration else visit.item.visitMinutes(a, record)?.let { Duration(it) }
+            val whenLabel = if (visit == null) "＋ Schedule" else listOfNotNull(
+                dayName(visit.date), record?.start ?: visit.item.time ?: Slot.of(visit.item.slot).label,
+            ).joinToString("  ·  ")
+            FilledTonalButton(
+                onClick = { if (booked) onBook(a, visit) else onPlace(a, visit) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MaterialTheme.shapes.medium,
+            ) {
+                val glyph = if (booked) "🎟️ " else if (visit != null) "🗓️ " else ""
+                Text(glyph + listOfNotNull(whenLabel, durationLabel(duration)).joinToString("  ·  "), Modifier.weight(1f))
+                Text("›", style = MaterialTheme.typography.titleLarge)
+            }
+            if (booked) {
+                val facts = listOfNotNull(record.ref, record.price?.label()).joinToString(" · ")
+                if (facts.isNotBlank()) Text(facts, style = MaterialTheme.typography.bodyMedium)
+            } else if (record != null || a.booking?.isOnSite == false) {
+                TextButton(onClick = { onBook(a, visit) }) { Text("🎟️  Record reservation") }
+            }
             val hasPlace = a.place != null || !a.isCustom
-            val done = a.id in Edits.doneIds(trip)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (hasPlace) IconButton(onClick = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (hasPlace) OutlinedButton(onClick = {
                     if (!openUrl(context, MapsLinks.open(a.place, a.name, stay?.name))) onMessage("No app can open Google Maps links")
-                }) { Text("🗺️", style = MaterialTheme.typography.titleLarge) }
-                Checkbox(done, onCheckedChange = { on -> session.edit(if (on) "Done" else "Clear Done") { Edits.setDone(it, setOf(a.id), on) } })
+                }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("🗺️  Maps") }
+                if (visit != null) {
+                    val status = ItemStatus.of(visit.item.status)
+                    val reset = status != ItemStatus.PROPOSED
+                    val label = when (status) { ItemStatus.DONE -> "Undo done"; ItemStatus.SKIPPED -> "Back to planned"; else -> "✓  Mark done" }
+                    Button(onClick = {
+                        session.edit(label) {
+                            Edits.setStatus(it, Edits.ItemRef(visit.date, visit.item.id), if (reset) ItemStatus.PROPOSED else ItemStatus.DONE)
+                        }
+                    }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(label) }
+                }
             }
+            HorizontalDivider()
+            visit?.item?.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             if (hasPlace) {
                 if (!online) Text(
                     "Offline: Maps shows only areas you downloaded.",
@@ -176,10 +234,16 @@ fun ActivitySheet(
             }
 
             a.detail.forEach { Text(rich(it), style = MaterialTheme.typography.bodyLarge) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (a.isCustom) Pill("Your entry")
+                if (a.isWontDo) Pill("👎 Won't do") else starLabel(a.stars)?.let { Pill(it) }
+                a.outdoor?.let { Pill(if (it) "🌳 Outdoors" else "🏠 Indoors") }
+                if (a.booking?.isOnSite == true && !booked) Pill("Pay at the door")
+            }
             a.why?.let { LabeledText("Why this one", it) }
 
             val facts = listOfNotNull(
-                durationLabel(a.duration)?.let { "Time" to it },
+                a.booking?.price?.takeUnless { booked }?.let { "Price" to (it.rateLabel() ?: it.label()) },
                 a.hours?.let { "Hours" to it },
                 a.availability.takeIf { it.isNotEmpty() }?.let { w ->
                     "Open" to w.joinToString("; ") { listOfNotNull(it.days.joinToString(" ").ifEmpty { null }, listOfNotNull(it.start, it.end).joinToString("–").ifEmpty { null }, it.note).joinToString(" · ") }
@@ -203,24 +267,6 @@ fun ActivitySheet(
             }
 
             HorizontalDivider()
-            val placements = trip.placementsOf(a.id)
-            if (placements.isNotEmpty()) {
-                Text("Planned", style = MaterialTheme.typography.labelLarge)
-                placements.forEach { p ->
-                    val status = ItemStatus.of(p.item.status).takeIf { it != ItemStatus.PROPOSED }?.let { " · ${it.label}" }.orEmpty()
-                    TextButton(onClick = { onGoToDay(p.date) }) {
-                        Text("${dayName(p.date)} · ${Slot.of(p.item.slot).label}${p.item.time?.let { " $it" } ?: ""}$status")
-                    }
-                }
-            }
-            val bookings = trip.commitments.filter { it.activityId == a.id }
-            bookings.forEach { c ->
-                TextButton(onClick = { onBook(a, c) }) {
-                    Text("🔒 Booked ${dayName(c.date)}${c.start?.let { " $it" } ?: ""}${c.ref?.let { " · $it" } ?: ""}")
-                }
-            }
-            Button(onClick = { onPlace(a) }) { Text("+🗓️") }
-
             OutlinedTextField(
                 note, { note = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth(), minLines = 2,
             )
@@ -235,7 +281,7 @@ fun ActivitySheet(
             text = {
                 Text(
                     (if (count > 0) "It is planned on $count day${if (count == 1) "" else "s"}; those placements go too. " else "") +
-                        "To take it off a day but keep it, use “Unschedule” on the day instead. You can undo this.",
+                        "To take it off a day but keep it, tap its schedule and choose Unschedule. You can undo this.",
                 )
             },
             confirmButton = { TextButton(onClick = { confirmDelete = false; onDeleted(a) }) { Text("Delete") } },

@@ -1,6 +1,6 @@
 {
   "format": "traveler-trip",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "id": "weekend-denver",
   "revision": 1,
   "title": "A weekend in Denver",

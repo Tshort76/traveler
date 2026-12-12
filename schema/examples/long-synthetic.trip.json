@@ -1,6 +1,6 @@
 {
   "format": "traveler-trip",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "id": "long-synthetic",
   "revision": 1,
   "generatedAt": "2026-10-03T18:00:00Z",
@@ -7017,7 +7017,8 @@
       "kind": "booking",
       "booked": true,
       "stayId": "lima",
-      "activityId": "lima-a01"
+      "activityId": "lima-a01",
+      "visitId": "v-tour-lima"
     },
     {
       "id": "c-cusco",
@@ -7028,7 +7029,8 @@
       "kind": "booking",
       "booked": true,
       "stayId": "cusco",
-      "activityId": "cusco-a01"
+      "activityId": "cusco-a01",
+      "visitId": "v-tour-cusco"
     },
     {
       "id": "c-arequipa",
@@ -7039,7 +7041,8 @@
       "kind": "booking",
       "booked": true,
       "stayId": "arequipa",
-      "activityId": "arequipa-a01"
+      "activityId": "arequipa-a01",
+      "visitId": "v-tour-arequipa"
     },
     {
       "id": "c-la-paz",
@@ -7050,7 +7053,8 @@
       "kind": "booking",
       "booked": true,
       "stayId": "la-paz",
-      "activityId": "la-paz-a01"
+      "activityId": "la-paz-a01",
+      "visitId": "v-tour-la-paz"
     },
     {
       "id": "c-santiago",
@@ -7061,7 +7065,8 @@
       "kind": "booking",
       "booked": true,
       "stayId": "santiago",
-      "activityId": "santiago-a01"
+      "activityId": "santiago-a01",
+      "visitId": "v-tour-santiago"
     },
     {
       "id": "c-valparaiso",
@@ -7072,7 +7077,8 @@
       "kind": "booking",
       "booked": true,
       "stayId": "valparaiso",
-      "activityId": "valparaiso-a01"
+      "activityId": "valparaiso-a01",
+      "visitId": "v-tour-valparaiso"
     },
     {
       "id": "c-mendoza",
@@ -7083,7 +7089,8 @@
       "kind": "booking",
       "booked": true,
       "stayId": "mendoza",
-      "activityId": "mendoza-a01"
+      "activityId": "mendoza-a01",
+      "visitId": "v-tour-mendoza"
     },
     {
       "id": "c-bariloche",
@@ -7094,7 +7101,8 @@
       "kind": "booking",
       "booked": true,
       "stayId": "bariloche",
-      "activityId": "bariloche-a01"
+      "activityId": "bariloche-a01",
+      "visitId": "v-tour-bariloche"
     },
     {
       "id": "c-buenos-aires",
@@ -7105,7 +7113,8 @@
       "kind": "booking",
       "booked": true,
       "stayId": "buenos-aires",
-      "activityId": "buenos-aires-a01"
+      "activityId": "buenos-aires-a01",
+      "visitId": "v-tour-buenos-aires"
     },
     {
       "id": "c-montevideo",
@@ -7116,7 +7125,8 @@
       "kind": "booking",
       "booked": true,
       "stayId": "montevideo",
-      "activityId": "montevideo-a01"
+      "activityId": "montevideo-a01",
+      "visitId": "v-tour-montevideo"
     },
     {
       "id": "c-florianopolis",
@@ -7127,7 +7137,8 @@
       "kind": "booking",
       "booked": true,
       "stayId": "florianopolis",
-      "activityId": "florianopolis-a01"
+      "activityId": "florianopolis-a01",
+      "visitId": "v-tour-florianopolis"
     },
     {
       "id": "c-sao-paulo",
@@ -7138,7 +7149,8 @@
       "kind": "booking",
       "booked": true,
       "stayId": "sao-paulo",
-      "activityId": "sao-paulo-a01"
+      "activityId": "sao-paulo-a01",
+      "visitId": "v-tour-sao-paulo"
     },
     {
       "id": "c-rio",
@@ -7149,7 +7161,8 @@
       "kind": "booking",
       "booked": true,
       "stayId": "rio",
-      "activityId": "rio-a01"
+      "activityId": "rio-a01",
+      "visitId": "v-tour-rio"
     },
     {
       "id": "c-lima-2",
@@ -7160,7 +7173,8 @@
       "kind": "booking",
       "booked": true,
       "stayId": "lima-2",
-      "activityId": "lima-2-a01"
+      "activityId": "lima-2-a01",
+      "visitId": "v-tour-lima-2"
     }
   ],
   "days": [
@@ -7172,7 +7186,8 @@
       "plan": [
         {
           "activityId": "lima-a01",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-lima-a01-0"
         }
       ]
     },
@@ -7183,8 +7198,15 @@
       "note": "Placeholder plan for Lima, day 2.",
       "plan": [
         {
+          "id": "v-tour-lima",
+          "activityId": "lima-a01",
+          "slot": "afternoon",
+          "time": "16:00"
+        },
+        {
           "activityId": "lima-a02",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-lima-a02-1"
         }
       ]
     },
@@ -7196,7 +7218,8 @@
       "plan": [
         {
           "activityId": "lima-a03",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-lima-a03-2"
         }
       ]
     },
@@ -7208,7 +7231,8 @@
       "plan": [
         {
           "activityId": "lima-a04",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-lima-a04-3"
         }
       ]
     },
@@ -7220,7 +7244,8 @@
       "plan": [
         {
           "activityId": "lima-a05",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-lima-a05-4"
         }
       ]
     },
@@ -7232,15 +7257,18 @@
       "plan": [
         {
           "activityId": "lima-a11",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-lima-a11-5"
         },
         {
           "activityId": "lima-a12",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-lima-a12-5"
         },
         {
           "activityId": "lima-a13",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-lima-a13-5"
         }
       ]
     },
@@ -7252,15 +7280,18 @@
       "plan": [
         {
           "activityId": "lima-a13",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-lima-a13-6"
         },
         {
           "activityId": "lima-a14",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-lima-a14-6"
         },
         {
           "activityId": "lima-a15",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-lima-a15-6"
         }
       ]
     },
@@ -7272,7 +7303,8 @@
       "plan": [
         {
           "activityId": "cusco-a01",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-cusco-a01-0"
         }
       ]
     },
@@ -7283,8 +7315,15 @@
       "note": "Placeholder plan for Cusco, day 2.",
       "plan": [
         {
+          "id": "v-tour-cusco",
+          "activityId": "cusco-a01",
+          "slot": "afternoon",
+          "time": "16:00"
+        },
+        {
           "activityId": "cusco-a02",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-cusco-a02-1"
         }
       ]
     },
@@ -7296,7 +7335,8 @@
       "plan": [
         {
           "activityId": "cusco-a03",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-cusco-a03-2"
         }
       ]
     },
@@ -7308,7 +7348,8 @@
       "plan": [
         {
           "activityId": "cusco-a04",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-cusco-a04-3"
         }
       ]
     },
@@ -7320,7 +7361,8 @@
       "plan": [
         {
           "activityId": "cusco-a05",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-cusco-a05-4"
         }
       ]
     },
@@ -7332,15 +7374,18 @@
       "plan": [
         {
           "activityId": "cusco-a11",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-cusco-a11-5"
         },
         {
           "activityId": "cusco-a12",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-cusco-a12-5"
         },
         {
           "activityId": "cusco-a13",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-cusco-a13-5"
         }
       ]
     },
@@ -7352,15 +7397,18 @@
       "plan": [
         {
           "activityId": "cusco-a13",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-cusco-a13-6"
         },
         {
           "activityId": "cusco-a14",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-cusco-a14-6"
         },
         {
           "activityId": "cusco-a15",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-cusco-a15-6"
         }
       ]
     },
@@ -7372,7 +7420,8 @@
       "plan": [
         {
           "activityId": "cusco-a08",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-cusco-a08-7"
         }
       ]
     },
@@ -7384,7 +7433,8 @@
       "plan": [
         {
           "activityId": "cusco-a09",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-cusco-a09-8"
         }
       ]
     },
@@ -7396,7 +7446,8 @@
       "plan": [
         {
           "activityId": "cusco-a10",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-cusco-a10-9"
         }
       ]
     },
@@ -7408,7 +7459,8 @@
       "plan": [
         {
           "activityId": "arequipa-a01",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-arequipa-a01-0"
         }
       ]
     },
@@ -7419,8 +7471,15 @@
       "note": "Placeholder plan for Arequipa, day 2.",
       "plan": [
         {
+          "id": "v-tour-arequipa",
+          "activityId": "arequipa-a01",
+          "slot": "afternoon",
+          "time": "16:00"
+        },
+        {
           "activityId": "arequipa-a02",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-arequipa-a02-1"
         }
       ]
     },
@@ -7432,15 +7491,18 @@
       "plan": [
         {
           "activityId": "arequipa-a05",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-arequipa-a05-2"
         },
         {
           "activityId": "arequipa-a06",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-arequipa-a06-2"
         },
         {
           "activityId": "arequipa-a07",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-arequipa-a07-2"
         }
       ]
     },
@@ -7452,15 +7514,18 @@
       "plan": [
         {
           "activityId": "arequipa-a07",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-arequipa-a07-3"
         },
         {
           "activityId": "arequipa-a08",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-arequipa-a08-3"
         },
         {
           "activityId": "arequipa-a09",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-arequipa-a09-3"
         }
       ]
     },
@@ -7472,7 +7537,8 @@
       "plan": [
         {
           "activityId": "arequipa-a05",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-arequipa-a05-4"
         }
       ]
     },
@@ -7484,7 +7550,8 @@
       "plan": [
         {
           "activityId": "arequipa-a06",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-arequipa-a06-5"
         }
       ]
     },
@@ -7496,7 +7563,8 @@
       "plan": [
         {
           "activityId": "arequipa-a07",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-arequipa-a07-6"
         }
       ]
     },
@@ -7508,7 +7576,8 @@
       "plan": [
         {
           "activityId": "la-paz-a01",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-la-paz-a01-0"
         }
       ]
     },
@@ -7519,8 +7588,15 @@
       "note": "Placeholder plan for La Paz, day 2.",
       "plan": [
         {
+          "id": "v-tour-la-paz",
+          "activityId": "la-paz-a01",
+          "slot": "afternoon",
+          "time": "16:00"
+        },
+        {
           "activityId": "la-paz-a02",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-la-paz-a02-1"
         }
       ]
     },
@@ -7532,15 +7608,18 @@
       "plan": [
         {
           "activityId": "la-paz-a05",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-la-paz-a05-2"
         },
         {
           "activityId": "la-paz-a06",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-la-paz-a06-2"
         },
         {
           "activityId": "la-paz-a07",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-la-paz-a07-2"
         }
       ]
     },
@@ -7552,15 +7631,18 @@
       "plan": [
         {
           "activityId": "la-paz-a07",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-la-paz-a07-3"
         },
         {
           "activityId": "la-paz-a08",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-la-paz-a08-3"
         },
         {
           "activityId": "la-paz-a09",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-la-paz-a09-3"
         }
       ]
     },
@@ -7572,7 +7654,8 @@
       "plan": [
         {
           "activityId": "la-paz-a05",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-la-paz-a05-4"
         }
       ]
     },
@@ -7584,7 +7667,8 @@
       "plan": [
         {
           "activityId": "la-paz-a06",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-la-paz-a06-5"
         }
       ]
     },
@@ -7596,7 +7680,8 @@
       "plan": [
         {
           "activityId": "santiago-a01",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-santiago-a01-0"
         }
       ]
     },
@@ -7607,8 +7692,15 @@
       "note": "Placeholder plan for Santiago, day 2.",
       "plan": [
         {
+          "id": "v-tour-santiago",
+          "activityId": "santiago-a01",
+          "slot": "afternoon",
+          "time": "16:00"
+        },
+        {
           "activityId": "santiago-a02",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-santiago-a02-1"
         }
       ]
     },
@@ -7620,7 +7712,8 @@
       "plan": [
         {
           "activityId": "santiago-a03",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-santiago-a03-2"
         }
       ]
     },
@@ -7632,15 +7725,18 @@
       "plan": [
         {
           "activityId": "santiago-a07",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-santiago-a07-3"
         },
         {
           "activityId": "santiago-a08",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-santiago-a08-3"
         },
         {
           "activityId": "santiago-a09",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-santiago-a09-3"
         }
       ]
     },
@@ -7652,15 +7748,18 @@
       "plan": [
         {
           "activityId": "santiago-a09",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-santiago-a09-4"
         },
         {
           "activityId": "santiago-a10",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-santiago-a10-4"
         },
         {
           "activityId": "santiago-a11",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-santiago-a11-4"
         }
       ]
     },
@@ -7672,7 +7771,8 @@
       "plan": [
         {
           "activityId": "santiago-a06",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-santiago-a06-5"
         }
       ]
     },
@@ -7684,7 +7784,8 @@
       "plan": [
         {
           "activityId": "santiago-a07",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-santiago-a07-6"
         }
       ]
     },
@@ -7696,7 +7797,8 @@
       "plan": [
         {
           "activityId": "santiago-a08",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-santiago-a08-7"
         }
       ]
     },
@@ -7708,7 +7810,8 @@
       "plan": [
         {
           "activityId": "santiago-a09",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-santiago-a09-8"
         }
       ]
     },
@@ -7720,7 +7823,8 @@
       "plan": [
         {
           "activityId": "santiago-a10",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-santiago-a10-9"
         }
       ]
     },
@@ -7732,15 +7836,18 @@
       "plan": [
         {
           "activityId": "valparaiso-a01",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-valparaiso-a01-0"
         },
         {
           "activityId": "valparaiso-a02",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-valparaiso-a02-0"
         },
         {
           "activityId": "valparaiso-a03",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-valparaiso-a03-0"
         }
       ]
     },
@@ -7751,16 +7858,25 @@
       "note": "Placeholder plan for Valparaíso, day 2.",
       "plan": [
         {
+          "id": "v-tour-valparaiso",
+          "activityId": "valparaiso-a01",
+          "slot": "afternoon",
+          "time": "16:00"
+        },
+        {
           "activityId": "valparaiso-a03",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-valparaiso-a03-1"
         },
         {
           "activityId": "valparaiso-a04",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-valparaiso-a04-1"
         },
         {
           "activityId": "valparaiso-a05",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-valparaiso-a05-1"
         }
       ]
     },
@@ -7772,7 +7888,8 @@
       "plan": [
         {
           "activityId": "valparaiso-a03",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-valparaiso-a03-2"
         }
       ]
     },
@@ -7784,7 +7901,8 @@
       "plan": [
         {
           "activityId": "valparaiso-a04",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-valparaiso-a04-3"
         }
       ]
     },
@@ -7796,7 +7914,8 @@
       "plan": [
         {
           "activityId": "valparaiso-a05",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-valparaiso-a05-4"
         }
       ]
     },
@@ -7808,7 +7927,8 @@
       "plan": [
         {
           "activityId": "mendoza-a01",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-mendoza-a01-0"
         }
       ]
     },
@@ -7819,8 +7939,15 @@
       "note": "Placeholder plan for Mendoza, day 2.",
       "plan": [
         {
+          "id": "v-tour-mendoza",
+          "activityId": "mendoza-a01",
+          "slot": "afternoon",
+          "time": "16:00"
+        },
+        {
           "activityId": "mendoza-a02",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-mendoza-a02-1"
         }
       ]
     },
@@ -7832,15 +7959,18 @@
       "plan": [
         {
           "activityId": "mendoza-a05",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-mendoza-a05-2"
         },
         {
           "activityId": "mendoza-a06",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-mendoza-a06-2"
         },
         {
           "activityId": "mendoza-a07",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-mendoza-a07-2"
         }
       ]
     },
@@ -7852,15 +7982,18 @@
       "plan": [
         {
           "activityId": "mendoza-a07",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-mendoza-a07-3"
         },
         {
           "activityId": "mendoza-a08",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-mendoza-a08-3"
         },
         {
           "activityId": "mendoza-a09",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-mendoza-a09-3"
         }
       ]
     },
@@ -7872,7 +8005,8 @@
       "plan": [
         {
           "activityId": "mendoza-a05",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-mendoza-a05-4"
         }
       ]
     },
@@ -7884,7 +8018,8 @@
       "plan": [
         {
           "activityId": "mendoza-a06",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-mendoza-a06-5"
         }
       ]
     },
@@ -7896,7 +8031,8 @@
       "plan": [
         {
           "activityId": "mendoza-a07",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-mendoza-a07-6"
         }
       ]
     },
@@ -7908,7 +8044,8 @@
       "plan": [
         {
           "activityId": "mendoza-a08",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-mendoza-a08-7"
         }
       ]
     },
@@ -7920,7 +8057,8 @@
       "plan": [
         {
           "activityId": "bariloche-a01",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-bariloche-a01-0"
         }
       ]
     },
@@ -7931,16 +8069,25 @@
       "note": "Placeholder plan for Bariloche, day 2.",
       "plan": [
         {
+          "id": "v-tour-bariloche",
+          "activityId": "bariloche-a01",
+          "slot": "afternoon",
+          "time": "16:00"
+        },
+        {
           "activityId": "bariloche-a03",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-bariloche-a03-1"
         },
         {
           "activityId": "bariloche-a04",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-bariloche-a04-1"
         },
         {
           "activityId": "bariloche-a05",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-bariloche-a05-1"
         }
       ]
     },
@@ -7952,15 +8099,18 @@
       "plan": [
         {
           "activityId": "bariloche-a05",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-bariloche-a05-2"
         },
         {
           "activityId": "bariloche-a06",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-bariloche-a06-2"
         },
         {
           "activityId": "bariloche-a07",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-bariloche-a07-2"
         }
       ]
     },
@@ -7972,7 +8122,8 @@
       "plan": [
         {
           "activityId": "bariloche-a04",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-bariloche-a04-3"
         }
       ]
     },
@@ -7984,7 +8135,8 @@
       "plan": [
         {
           "activityId": "bariloche-a05",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-bariloche-a05-4"
         }
       ]
     },
@@ -7996,7 +8148,8 @@
       "plan": [
         {
           "activityId": "bariloche-a06",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-bariloche-a06-5"
         }
       ]
     },
@@ -8008,7 +8161,8 @@
       "plan": [
         {
           "activityId": "bariloche-a07",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-bariloche-a07-6"
         }
       ]
     },
@@ -8020,7 +8174,8 @@
       "plan": [
         {
           "activityId": "bariloche-a08",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-bariloche-a08-7"
         }
       ]
     },
@@ -8032,15 +8187,18 @@
       "plan": [
         {
           "activityId": "bariloche-a17",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-bariloche-a17-8"
         },
         {
           "activityId": "bariloche-a18",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-bariloche-a18-8"
         },
         {
           "activityId": "bariloche-a19",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-bariloche-a19-8"
         }
       ]
     },
@@ -8052,15 +8210,18 @@
       "plan": [
         {
           "activityId": "bariloche-a19",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-bariloche-a19-9"
         },
         {
           "activityId": "bariloche-a20",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-bariloche-a20-9"
         },
         {
           "activityId": "bariloche-a21",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-bariloche-a21-9"
         }
       ]
     },
@@ -8072,7 +8233,8 @@
       "plan": [
         {
           "activityId": "bariloche-a11",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-bariloche-a11-10"
         }
       ]
     },
@@ -8084,7 +8246,8 @@
       "plan": [
         {
           "activityId": "bariloche-a12",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-bariloche-a12-11"
         }
       ]
     },
@@ -8096,7 +8259,8 @@
       "plan": [
         {
           "activityId": "buenos-aires-a01",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-buenos-aires-a01-0"
         }
       ]
     },
@@ -8107,8 +8271,15 @@
       "note": "Placeholder plan for Buenos Aires, day 2.",
       "plan": [
         {
+          "id": "v-tour-buenos-aires",
+          "activityId": "buenos-aires-a01",
+          "slot": "afternoon",
+          "time": "16:00"
+        },
+        {
           "activityId": "buenos-aires-a02",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-buenos-aires-a02-1"
         }
       ]
     },
@@ -8120,7 +8291,8 @@
       "plan": [
         {
           "activityId": "buenos-aires-a03",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-buenos-aires-a03-2"
         }
       ]
     },
@@ -8132,15 +8304,18 @@
       "plan": [
         {
           "activityId": "buenos-aires-a07",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-buenos-aires-a07-3"
         },
         {
           "activityId": "buenos-aires-a08",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-buenos-aires-a08-3"
         },
         {
           "activityId": "buenos-aires-a09",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-buenos-aires-a09-3"
         }
       ]
     },
@@ -8152,15 +8327,18 @@
       "plan": [
         {
           "activityId": "buenos-aires-a09",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-buenos-aires-a09-4"
         },
         {
           "activityId": "buenos-aires-a10",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-buenos-aires-a10-4"
         },
         {
           "activityId": "buenos-aires-a11",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-buenos-aires-a11-4"
         }
       ]
     },
@@ -8172,7 +8350,8 @@
       "plan": [
         {
           "activityId": "buenos-aires-a06",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-buenos-aires-a06-5"
         }
       ]
     },
@@ -8184,7 +8363,8 @@
       "plan": [
         {
           "activityId": "buenos-aires-a07",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-buenos-aires-a07-6"
         }
       ]
     },
@@ -8196,7 +8376,8 @@
       "plan": [
         {
           "activityId": "buenos-aires-a08",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-buenos-aires-a08-7"
         }
       ]
     },
@@ -8208,7 +8389,8 @@
       "plan": [
         {
           "activityId": "buenos-aires-a09",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-buenos-aires-a09-8"
         }
       ]
     },
@@ -8220,7 +8402,8 @@
       "plan": [
         {
           "activityId": "buenos-aires-a10",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-buenos-aires-a10-9"
         }
       ]
     },
@@ -8232,15 +8415,18 @@
       "plan": [
         {
           "activityId": "montevideo-a01",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-montevideo-a01-0"
         },
         {
           "activityId": "montevideo-a02",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-montevideo-a02-0"
         },
         {
           "activityId": "montevideo-a03",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-montevideo-a03-0"
         }
       ]
     },
@@ -8251,16 +8437,25 @@
       "note": "Placeholder plan for Montevideo, day 2.",
       "plan": [
         {
+          "id": "v-tour-montevideo",
+          "activityId": "montevideo-a01",
+          "slot": "afternoon",
+          "time": "16:00"
+        },
+        {
           "activityId": "montevideo-a03",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-montevideo-a03-1"
         },
         {
           "activityId": "montevideo-a04",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-montevideo-a04-1"
         },
         {
           "activityId": "montevideo-a05",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-montevideo-a05-1"
         }
       ]
     },
@@ -8272,7 +8467,8 @@
       "plan": [
         {
           "activityId": "montevideo-a03",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-montevideo-a03-2"
         }
       ]
     },
@@ -8284,7 +8480,8 @@
       "plan": [
         {
           "activityId": "montevideo-a04",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-montevideo-a04-3"
         }
       ]
     },
@@ -8296,7 +8493,8 @@
       "plan": [
         {
           "activityId": "montevideo-a05",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-montevideo-a05-4"
         }
       ]
     },
@@ -8308,7 +8506,8 @@
       "plan": [
         {
           "activityId": "montevideo-a06",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-montevideo-a06-5"
         }
       ]
     },
@@ -8320,7 +8519,8 @@
       "plan": [
         {
           "activityId": "montevideo-a07",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-montevideo-a07-6"
         }
       ]
     },
@@ -8332,15 +8532,18 @@
       "plan": [
         {
           "activityId": "florianopolis-a01",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-florianopolis-a01-0"
         },
         {
           "activityId": "florianopolis-a02",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-florianopolis-a02-0"
         },
         {
           "activityId": "florianopolis-a03",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-florianopolis-a03-0"
         }
       ]
     },
@@ -8351,16 +8554,25 @@
       "note": "Placeholder plan for Florianópolis, day 2.",
       "plan": [
         {
+          "id": "v-tour-florianopolis",
+          "activityId": "florianopolis-a01",
+          "slot": "afternoon",
+          "time": "16:00"
+        },
+        {
           "activityId": "florianopolis-a03",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-florianopolis-a03-1"
         },
         {
           "activityId": "florianopolis-a04",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-florianopolis-a04-1"
         },
         {
           "activityId": "florianopolis-a05",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-florianopolis-a05-1"
         }
       ]
     },
@@ -8372,7 +8584,8 @@
       "plan": [
         {
           "activityId": "florianopolis-a03",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-florianopolis-a03-2"
         }
       ]
     },
@@ -8384,7 +8597,8 @@
       "plan": [
         {
           "activityId": "florianopolis-a04",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-florianopolis-a04-3"
         }
       ]
     },
@@ -8396,7 +8610,8 @@
       "plan": [
         {
           "activityId": "florianopolis-a05",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-florianopolis-a05-4"
         }
       ]
     },
@@ -8408,7 +8623,8 @@
       "plan": [
         {
           "activityId": "florianopolis-a06",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-florianopolis-a06-5"
         }
       ]
     },
@@ -8420,7 +8636,8 @@
       "plan": [
         {
           "activityId": "florianopolis-a07",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-florianopolis-a07-6"
         }
       ]
     },
@@ -8432,15 +8649,18 @@
       "plan": [
         {
           "activityId": "florianopolis-a15",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-florianopolis-a15-7"
         },
         {
           "activityId": "florianopolis-a16",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-florianopolis-a16-7"
         },
         {
           "activityId": "florianopolis-a17",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-florianopolis-a17-7"
         }
       ]
     },
@@ -8452,15 +8672,18 @@
       "plan": [
         {
           "activityId": "florianopolis-a17",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-florianopolis-a17-8"
         },
         {
           "activityId": "florianopolis-a18",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-florianopolis-a18-8"
         },
         {
           "activityId": "florianopolis-a19",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-florianopolis-a19-8"
         }
       ]
     },
@@ -8472,7 +8695,8 @@
       "plan": [
         {
           "activityId": "sao-paulo-a01",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-sao-paulo-a01-0"
         }
       ]
     },
@@ -8483,8 +8707,15 @@
       "note": "Placeholder plan for São Paulo, day 2.",
       "plan": [
         {
+          "id": "v-tour-sao-paulo",
+          "activityId": "sao-paulo-a01",
+          "slot": "afternoon",
+          "time": "16:00"
+        },
+        {
           "activityId": "sao-paulo-a02",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-sao-paulo-a02-1"
         }
       ]
     },
@@ -8496,7 +8727,8 @@
       "plan": [
         {
           "activityId": "sao-paulo-a03",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-sao-paulo-a03-2"
         }
       ]
     },
@@ -8508,7 +8740,8 @@
       "plan": [
         {
           "activityId": "sao-paulo-a04",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-sao-paulo-a04-3"
         }
       ]
     },
@@ -8520,7 +8753,8 @@
       "plan": [
         {
           "activityId": "sao-paulo-a05",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-sao-paulo-a05-4"
         }
       ]
     },
@@ -8532,15 +8766,18 @@
       "plan": [
         {
           "activityId": "sao-paulo-a11",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-sao-paulo-a11-5"
         },
         {
           "activityId": "sao-paulo-a12",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-sao-paulo-a12-5"
         },
         {
           "activityId": "sao-paulo-a13",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-sao-paulo-a13-5"
         }
       ]
     },
@@ -8552,15 +8789,18 @@
       "plan": [
         {
           "activityId": "sao-paulo-a13",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-sao-paulo-a13-6"
         },
         {
           "activityId": "sao-paulo-a14",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-sao-paulo-a14-6"
         },
         {
           "activityId": "sao-paulo-a15",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-sao-paulo-a15-6"
         }
       ]
     },
@@ -8572,7 +8812,8 @@
       "plan": [
         {
           "activityId": "sao-paulo-a08",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-sao-paulo-a08-7"
         }
       ]
     },
@@ -8584,7 +8825,8 @@
       "plan": [
         {
           "activityId": "rio-a01",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-rio-a01-0"
         }
       ]
     },
@@ -8595,8 +8837,15 @@
       "note": "Placeholder plan for Rio de Janeiro, day 2.",
       "plan": [
         {
+          "id": "v-tour-rio",
+          "activityId": "rio-a01",
+          "slot": "afternoon",
+          "time": "16:00"
+        },
+        {
           "activityId": "rio-a02",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-rio-a02-1"
         }
       ]
     },
@@ -8608,7 +8857,8 @@
       "plan": [
         {
           "activityId": "rio-a03",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-rio-a03-2"
         }
       ]
     },
@@ -8620,7 +8870,8 @@
       "plan": [
         {
           "activityId": "rio-a04",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-rio-a04-3"
         }
       ]
     },
@@ -8632,15 +8883,18 @@
       "plan": [
         {
           "activityId": "rio-a09",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-rio-a09-4"
         },
         {
           "activityId": "rio-a10",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-rio-a10-4"
         },
         {
           "activityId": "rio-a11",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-rio-a11-4"
         }
       ]
     },
@@ -8652,15 +8906,18 @@
       "plan": [
         {
           "activityId": "rio-a11",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-rio-a11-5"
         },
         {
           "activityId": "rio-a12",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-rio-a12-5"
         },
         {
           "activityId": "rio-a13",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-rio-a13-5"
         }
       ]
     },
@@ -8672,7 +8929,8 @@
       "plan": [
         {
           "activityId": "rio-a07",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-rio-a07-6"
         }
       ]
     },
@@ -8684,7 +8942,8 @@
       "plan": [
         {
           "activityId": "rio-a08",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-rio-a08-7"
         }
       ]
     },
@@ -8696,7 +8955,8 @@
       "plan": [
         {
           "activityId": "rio-a09",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-rio-a09-8"
         }
       ]
     },
@@ -8708,7 +8968,8 @@
       "plan": [
         {
           "activityId": "rio-a10",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-rio-a10-9"
         }
       ]
     },
@@ -8720,7 +8981,8 @@
       "plan": [
         {
           "activityId": "lima-2-a01",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-lima-2-a01-0"
         }
       ]
     },
@@ -8731,16 +8993,25 @@
       "note": "Placeholder plan for Lima, day 2.",
       "plan": [
         {
+          "id": "v-tour-lima-2",
+          "activityId": "lima-2-a01",
+          "slot": "afternoon",
+          "time": "16:00"
+        },
+        {
           "activityId": "lima-2-a03",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-lima-2-a03-1"
         },
         {
           "activityId": "lima-2-a04",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-lima-2-a04-1"
         },
         {
           "activityId": "lima-2-a05",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-lima-2-a05-1"
         }
       ]
     },
@@ -8752,15 +9023,18 @@
       "plan": [
         {
           "activityId": "lima-2-a05",
-          "slot": "morning"
+          "slot": "morning",
+          "id": "v-lima-2-a05-2"
         },
         {
           "activityId": "lima-2-a06",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "id": "v-lima-2-a06-2"
         },
         {
           "activityId": "lima-2-a07",
-          "slot": "evening"
+          "slot": "evening",
+          "id": "v-lima-2-a07-2"
         }
       ]
     },

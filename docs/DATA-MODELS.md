@@ -31,6 +31,9 @@ classDiagram
         String kind
     }
     class PlanItem {
+        String id
+        String seriesId
+        Int durationMinutes
         String activityId
         String slot
         String time
@@ -46,6 +49,7 @@ classDiagram
         String id
         String date
         String activityId
+        String visitId
         Boolean booked
     }
     Trip "1" *-- "0..*" Stay
@@ -63,7 +67,8 @@ classDiagram
     Transfer --> Stay : from / to IDs
     Commitment --> Stay : optional stayId
     Commitment --> Activity : optional activityId
-    Activity "1" *-- "0..1" Booking
+    Commitment --> PlanItem : optional visitId
+    Activity "1" *-- "0..1" Booking : guidance
     Transfer "1" *-- "0..1" Booking
 ```
 
@@ -83,16 +88,18 @@ classDiagram
     }
     class FileDay {
         String date
+        String mode
+        String replaceSlot
     }
     ActivityFile "1" *-- "0..*" Activity : activities
     ActivityFile "1" *-- "0..*" FileDay : days
     FileDay "1" *-- "0..*" PlanItem : plan
-    PlanItem --> Activity : activityId in file
+    PlanItem --> Activity : activityId in file or trip
     ActivityFile ..> Trip : import into
     FileDay ..> Day : refresh suggestions by date
 ```
 
-Import matches activities to stays and existing ideas. Each selected date replaces that day’s suggestions while preserving completed items, booked activities and user-created entries. Dates outside the trip are skipped. See the [activities-file contract](trip-format.md) for fields and matching rules.
+Import matches activities to stays and existing ideas. Visits update by stable id or are added. Explicit replacement clears other suggestions for a date or slot while preserving completed, personal and commitment-linked visits. Dates outside the trip are skipped. See the [activities-file contract](trip-format.md) for fields and matching rules.
 
 ## What stays on the phone
 

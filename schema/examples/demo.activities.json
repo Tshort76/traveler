@@ -1,6 +1,6 @@
 {
   "format": "traveler-activities",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "generatedAt": "2027-09-01T12:00:00Z",
   "generatedBy": "demo",
   "activities": [
@@ -85,24 +85,28 @@
       "date": "2027-10-19",
       "plan": [
         {
+          "id": "v-palermo-soho-again",
           "activityId": "palermo-soho-again",
           "slot": "afternoon"
         }
-      ]
+      ],
+      "mode": "replace"
     },
     {
       "date": "2027-10-24",
       "plan": [
         {
+          "id": "v-punta-tombo",
           "activityId": "punta-tombo",
           "slot": "morning",
           "time": "07:30"
         }
-      ]
+      ],
+      "mode": "replace"
     }
   ],
   "validated": {
     "by": "validate_trip.py",
-    "hash": "3aae18d71db0e19b"
+    "hash": "93cd7a5860d6185e"
   }
 }

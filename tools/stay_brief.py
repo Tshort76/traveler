@@ -64,19 +64,30 @@ def brief(trip, s):
         booked = " · booked" if (t.get("booking") or {}).get("status") == "booked" else ""
         out.append(f"{'Arrive' if t.get('to') == s['id'] else 'Leave'}: {t.get('mode') if t.get('mode') not in (None, 'other') else 'transfer'} {way}, {day(t['date'])} {times}{booked}".rstrip())
 
-    # The standouts (3 stars, ✨ in the app), with the day each is planned on.
+    # A reservation applies to exactly one visit, even if another has the same activity and date.
+    linked = {c["visitId"]: c for c in trip.get("commitments", []) if c.get("visitId")}
     when = {}
-    for d in trip.get("days", []):
+    for d in sorted(trip.get("days", []), key=lambda d: d["date"]):
         if (d.get("stayId") or s["id"]) == s["id"] and s["arrive"] <= d["date"] <= s["depart"]:
             for item in d.get("plan", []):
-                when.setdefault(item["activityId"], f"{day(d['date'])} {item.get('time') or item.get('slot', '')}".strip())
-    booked = {c["activityId"] for c in trip.get("commitments", []) if c.get("booked") and c.get("activityId")}
+                c = linked.get(item["id"], {})
+                time = c.get("start") or item.get("time") or item["slot"]
+                status = item.get("status")
+                parts = [f"{day(d['date'])} {time}"]
+                if c.get("booked"):
+                    parts.append("booked")
+                if status and status != "proposed":
+                    parts.append(status)
+                when.setdefault(item["activityId"], []).append(" · ".join(parts))
     standouts = [a for a in trip.get("activities", []) if a.get("stayId") == s["id"] and a.get("stars") == 3]
-    standouts.sort(key=lambda a: (a["id"] not in when, when.get(a["id"], ""), a.get("rank", 99)))
+    standouts.sort(key=lambda a: (a["id"] not in when, when.get(a["id"], []), a.get("rank", 99)))
     out += ["", "Standouts ✨:"]
-    out += [f"  {a.get('name')} · {when.get(a['id'], 'not scheduled')}"
-            + (" · booked" if a["id"] in booked or (a.get("booking") or {}).get("status") == "booked" else "") for a in standouts] or ["  none"]
+    out += [f"  {a['name']} · {', '.join(when.get(a['id'], ['not scheduled']))}" for a in standouts] or ["  none"]
     return "\n".join(out)
+
+
+def is_trip(doc):
+    return isinstance(doc, dict) and doc.get("format") == "traveler-trip" and doc.get("formatVersion") == 2
 
 
 def trips_in(roots):
@@ -88,7 +99,7 @@ def trips_in(roots):
                 trip = json.loads(f.read_text())
             except (OSError, ValueError):
                 continue
-            if not isinstance(trip, dict) or trip.get("format") != "traveler-trip":
+            if not is_trip(trip):
                 continue
             age = (max((trip.get("exportedFrom") or {}).get("exportedAt") or "", trip.get("generatedAt") or ""), f.stat().st_mtime)
             key = trip.get("id") or str(f)
@@ -99,7 +110,10 @@ def trips_in(roots):
 
 def pick_trip(query, roots):
     if query and Path(query).is_file():
-        return [(Path(query), json.loads(Path(query).read_text()))]
+        trip = json.loads(Path(query).read_text())
+        if not is_trip(trip):
+            sys.exit(f"{query} must be a traveler-trip version 2 file")
+        return [(Path(query), trip)]
     trips = trips_in(roots)
     if not query:
         return trips

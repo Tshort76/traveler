@@ -63,8 +63,7 @@ def revision_two(r1):
     # Monday's plan rewritten — the merge test edits Monday's note locally to create the conflict.
     monday = day(r2, "2026-11-09")
     monday["note"] = "Work; at 3 pm the hummingbird garden, then dinner at the Feirinha."
-    monday["plan"] = [{"activityId": "jardin-picaflores", "slot": "afternoon"},
-                      {"activityId": "feirinha", "slot": "evening"}]
+    monday["plan"].insert(0, {"id": "v-jardin-picaflores-2", "activityId": "jardin-picaflores", "slot": "afternoon"})
     by_id(r2["stays"], "iguazu")["lodging"] = {
         "name": "Hotel in the town center", "status": "booked", "ref": "Confirmation in email",
         "notes": "Walking distance to the bus terminal."}
@@ -93,7 +92,7 @@ TAGS = ["🌿", "☕", "🍽️", "🎨", "📸", "🏃", "🚶", "🏛️", "�
 def long_trip():
     start = date(2027, 1, 4)
     trip = {
-        "format": "traveler-trip", "formatVersion": 1, "id": "long-synthetic", "revision": 1,
+        "format": "traveler-trip", "formatVersion": 2, "id": "long-synthetic", "revision": 1,
         "generatedAt": "2026-10-03T18:00:00Z", "generatedBy": "tools/make_fixtures.py",
         "title": "Synthetic long trip (size fixture)",
         "summary": "Four months across South America with placeholder activities, for checking the app at size.",
@@ -131,6 +130,10 @@ def long_trip():
                         {"activityId": ids[(2 * k + 2) % count], "slot": "evening"}]
             else:
                 plan = [{"activityId": ids[k % count], "slot": "evening"}]
+            for visit in plan:
+                visit["id"] = f"v-{visit['activityId']}-{k}"
+            if k == 1:
+                plan.insert(0, {"id": f"v-tour-{sid}", "activityId": ids[0], "slot": "afternoon", "time": "16:00"})
             trip["days"].append({"date": dd.isoformat(), "stayId": sid, "kind": "plan" if weekend else "work",
                                  "note": f"Placeholder plan for {name}, day {k + 1}.", "plan": plan})
         if n + 1 < len(CITIES):
@@ -140,7 +143,7 @@ def long_trip():
                                       "mode": "flight" if n % 2 == 0 else "bus"})
         trip["commitments"].append({"id": f"c-{sid}", "title": f"Booked tour in {name}", "date": (d + timedelta(days=1)).isoformat(),
                                     "start": "16:00", "end": "18:00", "kind": "booking", "booked": True,
-                                    "stayId": sid, "activityId": ids[0]})
+                                    "stayId": sid, "activityId": ids[0], "visitId": f"v-tour-{sid}"})
         d += timedelta(days=nights)
     trip["endDate"] = d.isoformat()
     last = CITIES[-1][0]

@@ -1,6 +1,6 @@
 {
   "format": "traveler-trip",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "id": "weekend-denver",
   "revision": 1,
   "title": "A weekend in Denver",
@@ -31,6 +31,7 @@
       "date": "2026-10-10",
       "plan": [
         {
+          "id": "v-cherry-creek",
           "activityId": "cherry-creek",
           "slot": "noon"
         }

@@ -1,5 +1,7 @@
 package dev.tlong.traveler.domain
 
+import dev.tlong.traveler.model.Activity
+import dev.tlong.traveler.model.Commitment
 import dev.tlong.traveler.model.Place
 import dev.tlong.traveler.model.PlanItem
 import dev.tlong.traveler.model.Trip
@@ -9,6 +11,15 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
+
+/** A reservation with explicit hours takes precedence over the visit and activity estimates. */
+fun PlanItem.visitMinutes(activity: Activity?, reservation: Commitment?): Int? {
+    val start = reservation?.start?.toTime()
+    val end = reservation?.end?.toTime()
+    if (start != null && end != null && end > start) return ChronoUnit.MINUTES.between(start, end).toInt()
+    return durationMinutes ?: activity?.duration?.minutes
+}
 
 /**
  * One booking as a calendar event, for the phone's calendar app to open prefilled. Times are epoch
@@ -66,7 +77,7 @@ fun Trip.calendarEntry(b: Bookable): CalendarEntry? {
             val c = b.record
             val a = (c?.activityId ?: b.id.takeIf { b.kind == Bookable.Kind.ACTIVITY })?.let { activity(it) }
             val start = b.time?.toTime()
-            val end = c?.end?.toTime() ?: a?.duration?.minutes?.let { start?.plusMinutes(it.toLong()) }
+            val end = c?.end?.toTime() ?: (b.visit?.visitMinutes(a, c) ?: a?.duration?.minutes)?.let { start?.plusMinutes(it.toLong()) }
             calendarEntry(
                 b.title, date, start, end, stayFor(date)?.zone ?: zoneOf(b.stayId), location = locationOf(c?.place ?: a?.place),
                 details = booked + c?.notes,
@@ -83,11 +94,12 @@ fun Trip.calendarEntry(date: String, item: PlanItem, drawn: Span? = null): Calen
     val d = date.toDate() ?: return null
     val a = activity(item.activityId) ?: return null
     fun clock(m: Int) = LocalTime.of(m / 60 % 24, m % 60)
-    val start = item.time?.toTime() ?: drawn?.let { clock(it.start) }
-    val end = a.duration?.minutes?.let { start?.plusMinutes(it.toLong()) } ?: drawn?.takeIf { item.time == null }?.let { clock(it.end) }
+    val booking = reservation(item.id)
+    val start = (booking?.start ?: item.time)?.toTime() ?: drawn?.let { clock(it.start) }
+    val end = booking?.end?.toTime() ?: item.visitMinutes(a, booking)?.let { start?.plusMinutes(it.toLong()) } ?: drawn?.takeIf { item.time == null }?.let { clock(it.end) }
     return calendarEntry(
         a.name, d, start, end, stayFor(d)?.zone ?: ZoneId.systemDefault(),
-        location = locationOf(a.place), details = listOf(a.short, a.url),
+        location = locationOf(a.place), details = listOf(a.short, booking?.url ?: a.url, booking?.ref),
     )
 }
 

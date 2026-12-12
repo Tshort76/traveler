@@ -51,7 +51,18 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.tlong.traveler.domain.day
 import dev.tlong.traveler.domain.Edits
+import dev.tlong.traveler.domain.WorkPlan
+import dev.tlong.traveler.domain.visit
+import dev.tlong.traveler.domain.followingVisits
+import dev.tlong.traveler.domain.slotForTime
+import dev.tlong.traveler.domain.workHoursOn
+import dev.tlong.traveler.ui.common.durationLabel
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import dev.tlong.traveler.domain.PlacementIssue
 import dev.tlong.traveler.domain.checkPlacement
 import dev.tlong.traveler.domain.label
@@ -86,85 +97,127 @@ fun normalizeTime(s: String): String? = timeRe.matchEntire(s.trim())?.let { m ->
  * with bookings, work hours and opening days are explained here, before anything changes; the
  * button then reads "anyway" so the choice is deliberate rather than blocked.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PlaceSheet(
-    trip: Trip,
-    activity: Activity,
-    verb: String,
-    initialDate: String?,
-    initialSlot: Slot?,
-    ignoreRef: Edits.ItemRef?,
-    onDismiss: () -> Unit,
-    onConfirm: (date: String, slot: Slot, time: String?) -> Unit,
+    trip: Trip, activity: Activity, request: PlaceRequest, work: WorkPlan,
+    onDismiss: () -> Unit, onRemove: () -> Unit,
+    onConfirm: (dates: List<String>, slot: Slot, time: String?, duration: Int?, following: Boolean) -> Unit,
 ) {
-    val days = remember(trip, activity.stayId, initialDate) { trip.placeableDays(activity.stayId, java.time.LocalDate.now(), initialDate) }
-    var date by remember { mutableStateOf(initialDate ?: days.first().date) }
-    var slot by remember { mutableStateOf(initialSlot ?: activity.bestTime.firstOrNull()?.let { Slot.of(it) } ?: Slot.AFTERNOON) }
-    var timeText by remember { mutableStateOf("") }
+    val visit = request.move?.let { trip.visit(it.visitId) }
+    val days = remember(trip, request) { trip.placeableDays(activity.stayId, java.time.LocalDate.now(), request.initialDate) }
+    var date by remember { mutableStateOf(request.initialDate ?: days.first().date) }
+    var slot by remember { mutableStateOf(request.initialSlot ?: activity.bestTime.firstOrNull()?.let { Slot.of(it) } ?: Slot.AFTERNOON) }
+    var timeText by remember { mutableStateOf(request.initialTime.orEmpty()) }
     val time = normalizeTime(timeText)
     val timeInvalid = timeText.isNotBlank() && time == null
-    val issues = remember(date, slot, time) {
-        date.toDate()?.let { checkPlacement(trip, activity, it, slot, time?.toTime(), ignoreRef) } ?: emptyList()
+    val initialMinutes = visit?.item?.durationMinutes ?: activity.duration?.minutes
+    var length by remember { mutableStateOf(initialMinutes?.toString().orEmpty()) }
+    val minutes = length.toIntOrNull()?.takeIf { it in 1..1440 }
+    val lengthInvalid = length.isNotBlank() && minutes == null
+    var custom by remember { mutableStateOf(initialMinutes != null && initialMinutes !in listOf(30, 60, 90, 120)) }
+    var choosing by remember { mutableStateOf(false) }
+    var repeat by remember(date) { mutableStateOf(false) }
+    var weekdays by remember(date) { mutableStateOf(java.time.DayOfWeek.entries.toSet()) }
+    val later = remember(trip, visit) { visit?.let(trip::followingVisits).orEmpty() }
+    val remaining = days.filter { it.date >= date && trip.stayOf(it)?.id == activity.stayId }
+    val dates = when {
+        !repeat -> listOf(date)
+        visit != null -> listOf(date) + later.map { it.date }
+        else -> remaining.filter { it.date.toDate()?.dayOfWeek in weekdays }.map { it.date }
+    }
+    val issues = remember(dates, slot, time, minutes, trip, work) {
+        dates.flatMap { key ->
+            val d = key.toDate() ?: return@flatMap emptyList()
+            val hours = trip.day(key)?.let(trip::stayOf)?.let { workHoursOn(it, d) }
+            val ref = if (key == date) request.move else later.find { it.date == key }?.let { Edits.ItemRef(key, it.item.id) }
+            checkPlacement(trip, activity, d, slot, time?.toTime(), ref, work.blocksOn(key, hours), minutes)
+                .filterNot { repeat && it.kind == PlacementIssue.Kind.ALREADY_PLANNED }
+                .map { if (dates.size == 1) it else it.copy(message = dayName(key) + " · " + it.message) }
+        }
     }
     val blocking = issues.any { it.blocking }
-    val listState = rememberLazyListState()
-    LaunchedEffect(Unit) { listState.scrollToItem((days.indexOfFirst { it.date == date } - 2).coerceAtLeast(0)) }
-
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding().imePadding(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("$verb “${activity.name}”", style = MaterialTheme.typography.titleLarge)
-            Text("Day", style = MaterialTheme.typography.labelLarge)
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 260.dp), state = listState) {
-                var lastStay: String? = null
-                days.forEach { d ->
-                    val stay = trip.stayOf(d)
-                    if (stay?.id != lastStay) {
-                        lastStay = stay?.id
-                        item("h-${d.date}") {
-                            Text(stay?.name ?: "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
-                        }
-                    }
-                    item(d.date) {
-                        Row(
-                            Modifier.fillMaxWidth().selectable(d.date == date, role = Role.RadioButton) { date = d.date }.padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(d.date == date, onClick = null)
-                            Text(dayName(d.date), Modifier.padding(start = 8.dp).weight(1f))
-                            val kind = DayKind.of(d.kind)
-                            val n = d.plan.size
-                            Text(
-                                listOfNotNull(kind.takeIf { it != DayKind.PLAN }?.label, if (n > 0) "$n planned" else null).joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+            Text("Schedule", style = MaterialTheme.typography.titleLarge)
+            Text(activity.name, style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onClick = { choosing = !choosing }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(dayName(date) + "   ▾")
+            }
+            if (choosing) {
+                val listState = rememberLazyListState(initialFirstVisibleItemIndex = days.indexOfFirst { it.date == date }.coerceAtLeast(0))
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp), state = listState) {
+                    days.forEach { d ->
+                        item(d.date) {
+                            Row(
+                                Modifier.fillMaxWidth().selectable(d.date == date, role = Role.RadioButton) {
+                                    date = d.date
+                                    choosing = false
+                                }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(d.date == date, onClick = null)
+                                Text(dayName(d.date), Modifier.weight(1f))
+                                Text("${d.plan.size} planned", style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }
             }
-            Text("Time of day", style = MaterialTheme.typography.labelLarge)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                Slot.entries.forEachIndexed { i, s ->
-                    SegmentedButton(selected = slot == s, onClick = { slot = s }, shape = SegmentedButtonDefaults.itemShape(i, Slot.entries.size)) {
-                        Text(s.label, maxLines = 1)
-                    }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Slot.entries.forEach { s ->
+                    FilterChip(slot == s, onClick = {
+                        slot = s
+                        if (time != null && slotForTime(time.toTime()!!) != s) timeText = ""
+                    }, label = { Text(s.label) })
                 }
             }
             OutlinedTextField(
-                timeText, { timeText = it }, label = { Text("Time") }, placeholder = { Text("1430") }, singleLine = true,
+                timeText, {
+                    timeText = it
+                    normalizeTime(it)?.toTime()?.let { t -> slot = slotForTime(t) }
+                }, label = { Text("Time") }, placeholder = { Text("Anytime") }, singleLine = true,
+                trailingIcon = { if (timeText.isNotBlank()) IconButton(onClick = { timeText = "" }) { Icon(Icons.Default.Close, "Anytime") } },
                 isError = timeInvalid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 supportingText = if (timeInvalid) { { Text("Use a 24-hour time like 1430") } } else null, modifier = Modifier.fillMaxWidth(),
             )
-            issues.forEach { IssueLine(it) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onConfirm(date, slot, time) }, enabled = !timeInvalid) {
-                    Text(if (blocking) "$verb anyway" else verb)
+            Text("Duration", style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf(30, 60, 90, 120).forEach { n ->
+                    FilterChip(!custom && minutes == n, onClick = { custom = false; length = n.toString() },
+                        label = { Text(when (n) { 30 -> "30m"; 90 -> "1h 30"; else -> "${n / 60}h" }) })
                 }
+                FilterChip(custom, onClick = { custom = true }, label = { Text("Other") })
+            }
+            if (custom) OutlinedTextField(length, { length = it }, label = { Text("Minutes") }, singleLine = true,
+                isError = lengthInvalid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                supportingText = if (lengthInvalid) { { Text("Enter 1–1440 minutes") } } else null)
+            if (if (visit == null) remaining.size > 1 else date == visit.date && later.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().clickable { repeat = !repeat }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(repeat, onCheckedChange = null)
+                    Text(if (visit == null) "Repeat during stay" else "Apply to ${later.size} later visits", Modifier.padding(start = 12.dp))
+                }
+            }
+            if (repeat && visit == null) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    java.time.DayOfWeek.entries.forEach { day ->
+                        FilterChip(day in weekdays, onClick = { weekdays = if (day in weekdays) weekdays - day else weekdays + day },
+                            label = { Text(day.name.take(2).lowercase().replaceFirstChar { it.uppercase() }) })
+                    }
+                }
+                if (dates.isNotEmpty()) Text("${dates.size} visits · ${dayName(dates.first())} – ${dayName(dates.last())}", style = MaterialTheme.typography.bodyMedium)
+                else Text("Select a weekday that falls during this stay.")
+            }
+            issues.forEach { IssueLine(it) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                if (visit != null) TextButton(onClick = onRemove) { Text("Unschedule", color = MaterialTheme.colorScheme.error) }
                 TextButton(onClick = onDismiss) { Text("Cancel") }
+                Button(onClick = {
+                    val override = if (minutes == initialMinutes) visit?.item?.durationMinutes else minutes
+                    onConfirm(dates, slot, time, override, repeat && visit != null)
+                }, enabled = dates.isNotEmpty() && !timeInvalid && !lengthInvalid) { Text(if (blocking) "Save anyway" else "Save") }
             }
         }
     }

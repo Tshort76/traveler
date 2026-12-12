@@ -21,9 +21,18 @@ class FindTest(unittest.TestCase):
 
 
 class BriefTest(unittest.TestCase):
+    def test_only_the_matching_visit_shows_a_booking(self):
+        trip = dict(DEMO, days=[{"date": "2027-10-18", "stayId": "palermo", "plan": [
+            {"id": "v-lunch", "activityId": "don-julio", "slot": "afternoon"},
+            {"id": "v-don-julio", "activityId": "don-julio", "slot": "evening", "time": "20:00"},
+        ]}])
+        text = sb.brief(trip, next(s for s in trip["stays"] if s["id"] == "palermo"))
+        self.assertIn("Don Julio · Mon 18 Oct afternoon, Mon 18 Oct 21:00 · booked", text)
+
+
     def test_a_stay_lists_its_own_standouts_and_their_days(self):
         text = sb.brief(DEMO, next(s for s in DEMO["stays"] if s["id"] == "madryn"))
-        self.assertIn("Puerto Madryn waterfront rambla · Fri 22 Oct afternoon", text)
+        self.assertIn("Puerto Madryn waterfront rambla · Fri 22 Oct afternoon, Sat 23 Oct evening", text)
         self.assertNotIn("Punta Cuevas", text)  # 2 stars
         self.assertNotIn("Teatro Colón", text)  # another stay
 

@@ -106,8 +106,9 @@ import dev.tlong.traveler.domain.datesOf
 import dev.tlong.traveler.domain.toDate
 import dev.tlong.traveler.domain.toTime
 import dev.tlong.traveler.domain.SlotFit
-import dev.tlong.traveler.domain.calendarEntry
-import dev.tlong.traveler.ui.common.addToCalendar
+import dev.tlong.traveler.domain.reservation
+import dev.tlong.traveler.domain.visitMinutes
+import dev.tlong.traveler.ui.activity.ActivityTarget
 import dev.tlong.traveler.domain.suggestFor
 import dev.tlong.traveler.domain.toDate
 import dev.tlong.traveler.ui.activity.TAGS
@@ -152,14 +153,13 @@ import dev.tlong.traveler.ui.overview.LoadingScaffold
 import java.time.ZoneId
 import kotlinx.coroutines.launch
 
-private data class PendingDrop(val plan: List<PlanItem>, val activity: Activity, val issues: List<PlacementIssue>)
+private data class PendingDrop(val ref: Edits.ItemRef, val time: String?, val activity: Activity, val issues: List<PlacementIssue>)
 
 /** Where the activity picker adds: a part of the day, and a time when empty time was tapped. */
 /** Where a picked activity goes; [freeMinutes] is how long until the next thing on the day. */
 private data class AddAt(val slot: Slot, val time: String?, val freeMinutes: Int? = null)
 
 private sealed interface Selected {
-    data class Item(val index: Int) : Selected
     data class Work(val index: Int) : Selected
     data class Leg(val transfer: Transfer) : Selected
 }
@@ -199,27 +199,27 @@ private fun calendarOf(trip: Trip, day: Day, blocks: List<WorkBlock>): Pair<List
         }
     }
     // A booking for a planned activity is drawn as that activity, at the booked time.
-    val linked = linkedBookings(trip, day)
+    val linked = trip.commitments.filter { it.date == day.date && it.visitId != null }.associateBy { it.visitId }
     val looseBookings = mutableListOf<Commitment>()
-    trip.commitments.filter { it.date == day.date && it !in linked.values }.forEach { c ->
+    trip.commitments.filter { it.date == day.date && it.visitId == null }.forEach { c ->
         val s = minutesOf(c.start) ?: return@forEach run { looseBookings += c }
         val e = minutesOf(c.end)?.takeIf { it > s } ?: minOf(s + 60, END)
         timed += CalEntry("c-${c.id}", Span(s, e), EntryKind.BOOKING, (if (c.isBooked) "🔒 " else "") + c.title, listOfNotNull(c.start, c.end).joinToString("–"), tag = c)
     }
-    day.plan.forEachIndexed { i, item ->
+    day.plan.forEach { item ->
         val a = trip.activity(item.activityId)
-        val minutes = (a?.duration?.minutes ?: 60).coerceAtLeast(30)
+        val minutes = item.visitMinutes(a, linked[item.id]) ?: 60
         val status = ItemStatus.of(item.status)
         val pill = when (status) { ItemStatus.DONE -> "✅ Done"; ItemStatus.SKIPPED -> "Skipped"; else -> null }
-        val booked = a != null && trip.isBooked(a)
+        val booked = linked[item.id]?.isBooked == true
         val title = listOfNotNull(a?.tag, a?.marked(booked) ?: "(removed activity)").joinToString(" ")
-        val c = linked[item.activityId]
+        val c = linked[item.id]
         val s = minutesOf(c?.start ?: item.time)
         val e = minutesOf(c?.end)?.takeIf { s != null && it > s } ?: s?.let { minOf(it + minutes, END) }
         if (s != null && e != null) {
             val label = if (c?.end != null) "${c.start}–${c.end}" else "${c?.start ?: item.time} · ${durationLabel(minutes)}"
-            timed += CalEntry("i-$i-${item.activityId}", Span(s, e), EntryKind.ACTIVITY, title, label, pill = pill, movable = c == null, booked = booked, tag = i)
-        } else loose += CalEntry("i-$i-${item.activityId}", Span(0, minutes), EntryKind.ACTIVITY, title, "anytime · ${durationLabel(minutes)}", loose = true, pill = pill, movable = c == null, booked = booked, tag = i) to Slot.of(item.slot)
+            timed += CalEntry("i-${item.id}", Span(s, e), EntryKind.ACTIVITY, title, label, pill = pill, movable = c?.isBooked != true, booked = booked, tag = item)
+        } else loose += CalEntry("i-${item.id}", Span(0, minutes), EntryKind.ACTIVITY, title, "anytime · ${durationLabel(minutes)}", loose = true, pill = pill, movable = c?.isBooked != true, booked = booked, tag = item) to Slot.of(item.slot)
     }
     looseBookings.forEach { c -> loose += CalEntry("c-${c.id}", Span(0, 60), EntryKind.BOOKING, (if (c.isBooked) "🔒 " else "") + c.title, "no time set", loose = true, tag = c) to Slot.ALLDAY }
 
@@ -235,12 +235,6 @@ private fun calendarOf(trip: Trip, day: Day, blocks: List<WorkBlock>): Pair<List
     }
     val placed = DayLayout.placeLoose(timed.map { it.span }, loose.map { (e, s) -> window(s) to e.span.minutes.coerceAtMost(window(s).minutes) })
     return timed + loose.mapIndexed { i, (e, _) -> e.copy(span = placed[i]) } to range
-}
-
-/** The day's bookings linked to an activity on its plan, by activity id. */
-private fun linkedBookings(trip: Trip, day: Day): Map<String, Commitment> {
-    val planned = day.plan.map { it.activityId }.toSet()
-    return trip.commitments.filter { it.date == day.date && it.activityId in planned }.associateBy { it.activityId!! }
 }
 
 private const val END = 24 * 60 - 1
@@ -271,8 +265,6 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
     var editingNote by remember(date) { mutableStateOf(false) }
     var picker by remember { mutableStateOf<AddAt?>(null) }
     var again by remember { mutableStateOf<Pair<Activity, AddAt>?>(null) }
-    var timeFor by remember { mutableStateOf<Edits.ItemRef?>(null) }
-    var lengthFor by remember { mutableStateOf<Activity?>(null) }
     var workTimeFor by remember { mutableStateOf<Int?>(null) }
     var pendingDrop by remember { mutableStateOf<PendingDrop?>(null) }
     var booking by remember { mutableStateOf<BookingTarget?>(null) }
@@ -289,9 +281,6 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
 
     val hours = remember(stay, local) { if (stay != null && local != null) workHoursOn(stay, local) else null }
     val blocks = work.blocksOn(date, hours)
-    // Where each thing is drawn; an untimed activity goes to the calendar app at the place it is drawn.
-    val calendar = remember(trip, day, blocks) { day?.let { calendarOf(trip, it, blocks).first }.orEmpty() }
-
     /** Work blocks have their own undo: they live beside the trip file, outside the trip's undo stack. */
     fun setBlocks(next: List<WorkBlock>, message: String) {
         val before = session.work.value
@@ -307,19 +296,19 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
     fun setTime(ref: Edits.ItemRef, time: String?) {
         val t = session.trip.value
         val next = Edits.setTime(t, ref, time)
-        val item = next.day(date)?.plan?.getOrNull(ref.index) ?: return
+        val item = next.day(date)?.plan?.find { it.id == ref.visitId } ?: return
         val a = t.activity(item.activityId)
         val issues = if (a != null && local != null && time != null) {
             checkPlacement(t, a, local, Slot.of(item.slot), time.toTime(), ref, blocks).filter { it.blocking }
         } else emptyList()
-        if (a != null && issues.isNotEmpty()) pendingDrop = PendingDrop(next.day(date)!!.plan, a, issues)
+        if (a != null && issues.isNotEmpty()) pendingDrop = PendingDrop(ref, time, a, issues)
         else if (session.edit("Set time") { Edits.setTime(it, ref, time) }) undoable(if (time == null) "“${a?.name}” is anytime" else "“${a?.name}” at $time")
     }
 
     /** Adds [a] at [at]; a clash with a booking or work opens the day-and-time sheet instead. */
     fun add(a: Activity, at: AddAt) {
         val issues = local?.let { checkPlacement(session.trip.value, a, it, at.slot, at.time?.toTime(), work = blocks) }.orEmpty().filter { it.blocking }
-        if (issues.isNotEmpty()) overlays.place = PlaceRequest(a.id, null, date, at.slot)
+        if (issues.isNotEmpty()) overlays.place = PlaceRequest(a.id, null, date, at.slot, at.time)
         else if (session.edit("Add ${a.name}") { Edits.place(it, a.id, date, at.slot, at.time) }) undoable("Added “${a.name}”" + (at.time?.let { " at $it" } ?: ""))
     }
 
@@ -361,7 +350,7 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
         val stops = remember(entries) {
             entries.sortedBy { it.span.start }.mapNotNull { e ->
                 when (e.kind) {
-                    EntryKind.ACTIVITY -> day.plan.getOrNull(e.tag as Int)?.takeIf { ItemStatus.of(it.status) == ItemStatus.PROPOSED }
+                    EntryKind.ACTIVITY -> (e.tag as PlanItem).takeIf { ItemStatus.of(it.status) == ItemStatus.PROPOSED }
                         ?.let { trip.activity(it.activityId) }?.let { MapsLinks.stop(it.place, it.name, stay?.name) }
                     EntryKind.BOOKING -> (e.tag as Commitment).let { c -> c.place?.let { MapsLinks.stop(it, c.title, stay?.name) } }
                     else -> null
@@ -438,7 +427,7 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
                     entries, range, scroll, { viewport }, now,
                     onTap = { e ->
                         when (e.kind) {
-                            EntryKind.ACTIVITY -> selected = Selected.Item(e.tag as Int)
+                            EntryKind.ACTIVITY -> (e.tag as PlanItem).let { overlays.detail = ActivityTarget(it.activityId, it.id, e.span) }
                             EntryKind.WORK -> selected = Selected.Work(e.tag as Int)
                             EntryKind.BOOKING -> booking = BookingTarget(e.tag as Commitment)
                             EntryKind.TRANSFER -> selected = Selected.Leg(e.tag as Transfer)
@@ -446,7 +435,7 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
                     },
                     onMoved = { e, start ->
                         when (e.kind) {
-                            EntryKind.ACTIVITY -> setTime(Edits.ItemRef(date, e.tag as Int), hhmm(start))
+                            EntryKind.ACTIVITY -> setTime(Edits.ItemRef(date, (e.tag as PlanItem).id), hhmm(start))
                             EntryKind.WORK -> {
                                 val i = e.tag as Int
                                 val b = WorkBlock(hhmm(start), hhmm(minOf(start + e.span.minutes, END)))
@@ -465,36 +454,6 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
     }
 
     when (val s = selected) {
-        is Selected.Item -> {
-            val item = day?.plan?.getOrNull(s.index)
-            if (item == null) selected = null else {
-                val a = trip.activity(item.activityId)
-                val ref = Edits.ItemRef(date, s.index)
-                val status = ItemStatus.of(item.status)
-                fun act(f: () -> Unit) { selected = null; f() }
-                ActionSheet(
-                    listOfNotNull(a?.tag, a?.marked(trip.isBooked(a)) ?: "(removed activity)").joinToString(" "),
-                    item.time ?: "Anytime this ${Slot.of(item.slot).label.lowercase()}",
-                    onDismiss = { selected = null },
-                    buildList {
-                        a?.let { add("Details" to { act { overlays.detail = it.id } }) }
-                        val bookedAs = day?.let { linkedBookings(trip, it)[item.activityId] }
-                        if (bookedAs != null) add("Edit booking…" to { act { booking = BookingTarget(bookedAs) } })
-                        else {
-                            add((if (item.time == null) "Set a time…" else "Change time…") to { act { timeFor = ref } })
-                            a?.let { add("Change length…" to { act { lengthFor = it } }) }
-                            if (item.time != null) add("Make it anytime" to { act { setTime(ref, null) } })
-                        }
-                        if (status != ItemStatus.DONE) add("Mark done" to { act { if (session.edit("Mark done") { Edits.setStatus(it, ref, ItemStatus.DONE) }) undoable("Marked “${a?.name}” done") } })
-                        val drawn = calendar.firstOrNull { it.kind == EntryKind.ACTIVITY && it.tag == s.index }?.span
-                        trip.calendarEntry(date, item, drawn)?.let { e -> add("Add to calendar" to { act { addToCalendar(context, e) } }) }
-                        if (status != ItemStatus.PROPOSED) add("Back to planned" to { act { session.edit("Mark planned") { Edits.setStatus(it, ref, ItemStatus.PROPOSED) } } })
-                        add("Move to another day…" to { act { overlays.place = PlaceRequest(item.activityId, ref, date, Slot.of(item.slot)) } })
-                        add("Unschedule" to { act { if (session.edit("Unschedule") { Edits.remove(it, ref) }) undoable("“${a?.name}” is back in the activities list") } })
-                    },
-                )
-            }
-        }
         is Selected.Work -> {
             val b = blocks.getOrNull(s.index)
             if (b == null) selected = null else {
@@ -538,9 +497,9 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
             confirmButton = {
                 Row {
                     TextButton(onClick = { again = null; add(a, at) }) { Text("Add another") }
-                    if (only != null) TextButton(onClick = {
+                    if (only != null && trip.reservation(only.item.id)?.isBooked != true) TextButton(onClick = {
                         again = null
-                        if (session.edit("Move ${a.name}") { Edits.move(it, Edits.ItemRef(only.date, only.index), date, at.slot, at.time) }) {
+                        if (session.edit("Move ${a.name}") { Edits.move(it, Edits.ItemRef(only.date, only.item.id), date, at.slot, at.time) }) {
                             undoable("Moved “${a.name}”" + (at.time?.let { " to $it" } ?: ""))
                         }
                     }) { Text("Move it here") }
@@ -548,20 +507,6 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
             },
             dismissButton = { TextButton(onClick = { again = null }) { Text("Cancel") } },
         )
-    }
-
-    lengthFor?.let { a ->
-        LengthDialog(a.duration?.minutes, onDismiss = { lengthFor = null }) { m ->
-            lengthFor = null
-            if (session.edit("Change length") { Edits.setDuration(it, a.id, m) }) undoable("“${a.name}” takes ${durationLabel(m)}")
-        }
-    }
-
-    timeFor?.let { ref ->
-        TimeDialog(day?.plan?.getOrNull(ref.index)?.time, onDismiss = { timeFor = null }) { t ->
-            timeFor = null
-            setTime(ref, t)
-        }
     }
 
     workTimeFor?.let { i ->
@@ -596,7 +541,7 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
             onCancel = { pendingDrop = null },
         ) {
             pendingDrop = null
-            if (session.edit("Move ${drop.activity.name}") { Edits.setPlan(it, date, drop.plan) }) undoable("Moved “${drop.activity.name}”")
+            if (session.edit("Move ${drop.activity.name}") { Edits.setTime(it, drop.ref, drop.time) }) undoable("Moved “${drop.activity.name}”")
         }
     }
 
@@ -726,31 +671,6 @@ private fun PickRow(trip: Trip, f: SlotFit, onClick: () -> Unit) {
         if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
     HorizontalDivider()
-}
-
-/** How long an activity takes: a preset, or minutes typed in. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun LengthDialog(current: Int?, onDismiss: () -> Unit, onSet: (Int) -> Unit) {
-    var text by remember { mutableStateOf(current?.toString().orEmpty()) }
-    val minutes = text.trim().toIntOrNull()?.takeIf { it in 5..24 * 60 }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Length") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(30, 45, 60, 90, 120, 180, 240).forEach { m ->
-                        FilterChip(minutes == m, onClick = { text = m.toString() }, label = { Text(durationLabel(m)) })
-                    }
-                }
-                OutlinedTextField(text, { text = it }, label = { Text("Minutes") }, singleLine = true, isError = text.isNotBlank() && minutes == null,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
-            }
-        },
-        confirmButton = { TextButton(onClick = { minutes?.let(onSet) }, enabled = minutes != null) { Text("Set") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
 }
 
 @Composable

@@ -22,9 +22,9 @@ class MergeTest {
     private val local = run {
         var t = base.normalized()
         t = Edits.setDayNote(t, "2026-11-09", myMondayNote)                       // conflicts with r2's Monday note
-        val hito = Edits.ItemRef("2026-11-07", t.day("2026-11-07")!!.plan.indexOfFirst { it.activityId == "hito-tres-fronteras" })
+        val hito = Edits.ItemRef("2026-11-07", "v-hito-tres-fronteras")
         t = Edits.move(t, hito, "2026-11-08", Slot.EVENING)                         // Sunday plan: both sides change it
-        t = Edits.setStatus(t, Edits.ItemRef("2026-11-07", 0), ItemStatus.DONE)    // Saturday: only mine
+        t = Edits.setStatus(t, Edits.ItemRef("2026-11-07", "v-jardin-picaflores"), ItemStatus.DONE)    // Saturday: only mine
         val (withCustom, id) = Edits.addCustom(t, "iguazu", "Laundry", note = "Hotel does it by weight")
         t = Edits.place(withCustom, id, "2026-11-10", Slot.MORNING)
         t = Edits.place(t, "isla-san-martin", "2026-11-12", Slot.MORNING)          // r2 drops it; I scheduled it
@@ -39,7 +39,7 @@ class MergeTest {
 
     @Test
     fun `only the items both sides changed need a choice`() {
-        assertEquals(setOf("days:2026-11-09:note", "days:2026-11-08:plan"), plan.conflicts.map { it.key }.toSet())
+        assertEquals(setOf("days:2026-11-09:note"), plan.conflicts.map { it.key }.toSet())
     }
 
     @Test
@@ -76,8 +76,10 @@ class MergeTest {
 
     @Test
     fun `choosing theirs and accepting a removal take effect`() {
-        val merged = Merge.apply(plan, Merge.Decisions(takeTheirs = setOf("days:2026-11-08:plan"), remove = setOf("activities:isla-san-martin")))
-        assertEquals(incoming.normalized().day("2026-11-08")!!.plan, merged.day("2026-11-08")!!.plan)
+        val merged = Merge.apply(plan, Merge.Decisions(takeTheirs = setOf("days:2026-11-09:note"), remove = setOf("activities:isla-san-martin")))
+        assertEquals(incoming.day("2026-11-09")!!.note, merged.day("2026-11-09")!!.note)
+        assertEquals("2026-11-08", merged.visit("v-hito-tres-fronteras")!!.date)
+        assertEquals("13:00", merged.visit("v-garganta-del-diablo")!!.item.time)
         assertNull(merged.activity("isla-san-martin"))
         assertFalse("isla-san-martin" in merged.scheduledIds())
     }
@@ -106,17 +108,67 @@ class MergeTest {
     }
 
     @Test
-    fun `a booking added on the phone stays scheduled even when I take the file's plan for that day`() {
+    fun `a booking added on the phone stays scheduled when other visits on the same day change`() {
         val (withBooking, id) = Edits.addBooking(local, "2026-11-08", "Macuco guided walk", "16:00", "18:30", null, null, "sendero-macuco")
-        val merged = Merge.apply(Merge.plan(base, withBooking, incoming), Merge.Decisions(takeTheirs = setOf("days:2026-11-08:plan")))
+        val merged = Merge.apply(Merge.plan(base, withBooking, incoming))
         assertEquals("sendero-macuco", merged.commitments.first { it.id == id }.activityId)
         assertEquals("16:00", merged.day("2026-11-08")!!.plan.single { it.activityId == "sendero-macuco" }.time)
     }
 
     @Test
+    fun `a moved visit takes the incoming note without duplicating or losing completion`() {
+        val id = "v-jardin-picaflores"
+        val revised = incoming.copy(days = incoming.days.map { day ->
+            day.copy(plan = day.plan.map { if (it.id == id) it.copy(note = "Check hours") else it })
+        })
+        val mine = Edits.move(local, Edits.ItemRef("2026-11-07", id), "2026-11-09", Slot.MORNING)
+        val merged = Merge.apply(Merge.plan(base, mine, revised))
+        val visit = merged.placementsOf("jardin-picaflores").single { it.item.id == id }
+        assertEquals("2026-11-09", visit.date)
+        assertEquals("Check hours", visit.item.note)
+        assertEquals("done", visit.item.status)
+        assertEquals(2, merged.placementsOf("jardin-picaflores").size)
+    }
+
+    @Test
+    fun `moving one visit to two different dates produces a single decision`() {
+        val ref = Edits.ItemRef("2026-11-07", "v-hito-tres-fronteras")
+        val theirs = Edits.move(base, ref, "2026-11-09", Slot.EVENING)
+        val p = Merge.plan(base, local, theirs)
+        val key = p.conflicts.single().key
+        assertEquals("visits:v-hito-tres-fronteras:date", key)
+        assertEquals("2026-11-08", Merge.apply(p).placementsOf("hito-tres-fronteras").single().date)
+        assertEquals("2026-11-09", Merge.apply(p, Merge.Decisions(takeTheirs = setOf(key))).placementsOf("hito-tres-fronteras").single().date)
+    }
+
+    @Test
+    fun `two new reservations for a single visit require a choice and never double book`() {
+        fun book(title: String) = Edits.addBooking(base, "2026-11-09", title, "18:30", null, null, null, "feirinha").first
+        val p = Merge.plan(base, book("Market"), book("Guided visit"))
+        val key = p.conflicts.single().key
+        assertEquals("reservation:v-feirinha", key)
+        assertEquals("Market", Merge.apply(p).commitments.single { it.visitId == "v-feirinha" }.title)
+        assertEquals("Guided visit", Merge.apply(p, Merge.Decisions(takeTheirs = setOf(key))).commitments.single { it.visitId == "v-feirinha" }.title)
+    }
+
+    @Test
+    fun `independent visits on an otherwise empty day survive alongside unplanned dates`() {
+        val date = "2026-11-12"
+        val mine = Edits.place(base, "feirinha", date, Slot.MORNING)
+        val theirs = Edits.place(base, "feirinha", date, Slot.EVENING)
+        val merged = Merge.apply(Merge.plan(base, mine, theirs))
+        assertEquals(base.dates().map { it.toString() }, merged.days.map { it.date })
+        assertEquals(mine.day(date)!!.plan + theirs.day(date)!!.plan, merged.day(date)!!.plan)
+        assertTrue(merged.day("2026-11-13")!!.plan.isEmpty())
+    }
+
+    @Test
     fun `local change count reflects edits`() {
         assertEquals(0, Merge.localChangeCount(base, base.normalized()))
+        // Three activities, one day note and five visits (including the deleted La Aripuca visit).
         assertEquals(9, Merge.localChangeCount(base, local))
+        val moved = Edits.move(base, Edits.ItemRef("2026-11-07", "v-hito-tres-fronteras"), "2026-11-08", Slot.EVENING)
+        assertEquals(1, Merge.localChangeCount(base, moved))
     }
 
     @Test

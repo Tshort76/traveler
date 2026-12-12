@@ -1,6 +1,8 @@
 package dev.tlong.traveler.ui.activity
 
-import dev.tlong.traveler.domain.placementsOf
+import dev.tlong.traveler.domain.visit
+import dev.tlong.traveler.domain.reservation
+import dev.tlong.traveler.domain.Span
 import dev.tlong.traveler.domain.dates
 import dev.tlong.traveler.domain.datesOf
 import androidx.compose.material3.SnackbarHostState
@@ -22,17 +24,18 @@ import dev.tlong.traveler.model.Trip
 import dev.tlong.traveler.ui.common.offerUndo
 import kotlinx.coroutines.launch
 
-data class PlaceRequest(val activityId: String, val move: Edits.ItemRef?, val initialDate: String?, val initialSlot: Slot?)
+data class PlaceRequest(val activityId: String, val move: Edits.ItemRef?, val initialDate: String?, val initialSlot: Slot?, val initialTime: String? = null)
 
-/** A booking for one suggestion, opened from its sheet; [commitmentId] is set when editing one. */
-data class BookingRequest(val activityId: String, val commitmentId: String?)
+data class ActivityTarget(val activityId: String, val visitId: String? = null, val drawn: Span? = null)
+
+data class BookingRequest(val activityId: String, val visitId: String?)
 
 data class NewEntryRequest(val stayId: String, val date: String?, val slot: Slot?)
 
 /** Which sheet or dialog is open over a stay or day screen. */
 @Stable
 class Overlays {
-    var detail by mutableStateOf<String?>(null)
+    var detail by mutableStateOf<ActivityTarget?>(null)
     var place by mutableStateOf<PlaceRequest?>(null)
     var editing by mutableStateOf<String?>(null)
     var newEntry by mutableStateOf<NewEntryRequest?>(null)
@@ -55,36 +58,42 @@ fun OverlayHost(
     val scope = rememberCoroutineScope()
     fun undoable(message: String) = scope.launch { snackbar.offerUndo(session, message) }
 
-    overlays.detail?.let { id ->
+    overlays.detail?.let { target ->
         ActivitySheet(
-            session, trip, id,
+            session, trip, target,
             onDismiss = { overlays.detail = null },
             onGoToDay = { overlays.detail = null; onGoToDay(it) },
-            onPlace = { a -> overlays.place = PlaceRequest(a.id, null, null, null) },
+            onPlace = { a, visit ->
+                overlays.place = PlaceRequest(a.id, visit?.let { Edits.ItemRef(it.date, it.item.id) }, visit?.date,
+                    visit?.let { Slot.of(it.item.slot) }, visit?.item?.time)
+            },
             onEdit = { a -> overlays.editing = a.id },
             onDeleted = { a ->
                 overlays.detail = null
                 if (session.edit("Delete ${a.name}") { Edits.deleteActivity(it, a.id) }) undoable("Deleted “${a.name}”")
             },
             onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
-            onBook = { a, c -> overlays.booking = BookingRequest(a.id, c?.id) },
+            onBook = { a, visit -> overlays.booking = BookingRequest(a.id, visit?.item?.id) },
         )
     }
 
     overlays.booking?.let { req ->
         val a = trip.activity(req.activityId) ?: return@let
-        val existing = trip.commitments.firstOrNull { it.id == req.commitmentId }
+        val visit = req.visitId?.let(trip::visit)
+        val existing = req.visitId?.let(trip::reservation)
         val dates = (trip.stay(a.stayId)?.let { trip.datesOf(it) } ?: trip.dates()).map { it.toString() }
-        val initial = trip.placementsOf(a.id).firstOrNull()?.date ?: dates.firstOrNull() ?: trip.startDate
+        val initial = visit?.date ?: dates.firstOrNull() ?: trip.startDate
         BookingDialog(
-            dates, initial, existing, suggestions = trip.activities.filter { it.stayId == a.stayId }, initialLinked = a, travelers = trip.travelers ?: 1,
+            (dates + initial).distinct().sorted(), initial, existing, visit = visit?.item, suggestions = trip.activities.filter { it.stayId == a.stayId }, initialLinked = a, travelers = trip.travelers ?: 1,
             onDismiss = { overlays.booking = null },
             onDelete = existing?.let { c -> {
                 overlays.booking = null
+                overlays.detail = null
                 if (session.edit("Delete booking") { Edits.deleteBooking(it, c.id) }) undoable("Deleted “${c.title}”")
             } },
         ) { b ->
             overlays.booking = null
+            overlays.detail = null
             if (saveBooking(session, existing, b)) undoable("Booked “${b.title}” on ${dayName(b.date)}")
         }
     }
@@ -92,17 +101,20 @@ fun OverlayHost(
     overlays.place?.let { req ->
         val a = trip.activity(req.activityId) ?: return@let
         PlaceSheet(
-            trip, a, verb = if (req.move != null) "Move" else "Add",
-            initialDate = req.initialDate, initialSlot = req.initialSlot, ignoreRef = req.move,
+            trip, a, req, session.work.value,
             onDismiss = { overlays.place = null },
-        ) { date, slot, time ->
+            onRemove = {
+                overlays.place = null
+                overlays.detail = null
+                if (req.move != null && session.edit("Unschedule") { Edits.remove(it, req.move) }) undoable("Unscheduled “${a.name}”")
+            },
+        ) { dates, slot, time, duration, following ->
             overlays.place = null
-            val changed = if (req.move != null) {
-                session.edit("Move ${a.name}") { Edits.move(it, req.move, date, slot, time) }
-            } else {
-                session.edit("Add ${a.name}") { Edits.place(it, a.id, date, slot, time) }
+            overlays.detail = null
+            val changed = session.edit("Schedule ${a.name}") {
+                Edits.schedule(it, a.id, dates, slot, time, duration, req.move, following)
             }
-            if (changed) undoable("${if (req.move != null) "Moved" else "Added"} “${a.name}” to ${dayName(date)}, ${slot.label.lowercase()}")
+            if (changed) undoable("Scheduled “${a.name}”" + if (dates.size == 1) " on ${dayName(dates.first())}" else " on ${dates.size} days")
         }
     }
 

@@ -59,10 +59,12 @@ object Completeness {
             trip.commitments.forEach { c -> if (c.priority != null) add("commitment ${c.id}") }
         }
         if (old.isNotEmpty()) out += "priority is replaced by bookDaysBefore (days before the date to book by): ${names(old)}"
-        val bookedVia = trip.commitments.filter { it.booked == true }.mapNotNull { it.activityId }.toSet()
+        val bookedVisits = trip.commitments.filter { it.isBooked }.mapNotNull { it.visitId }.toSet()
+        val visits = trip.days.flatMap { it.plan }.groupBy { it.activityId }
         acts.forEach { a ->
             val b = a.booking ?: return@forEach
-            if (b.status != "booked" && a.id !in bookedVia) missing(b.price, if (b.isOnSite) 0 else b.bookDaysBefore)?.let { out += "activity ${a.id}.booking: needs $it" }
+            if (visits[a.id]?.all { it.id in bookedVisits } == true) return@forEach
+            missing(b.price, if (b.isOnSite) 0 else b.bookDaysBefore)?.let { out += "activity ${a.id}.booking: needs $it" }
         }
         acts.filter { it.booking?.price != null }.groupBy { it.name }.filterValues { it.size > 1 }.forEach { (name, list) ->
             out += "activities: '$name' is listed in ${list.size} stays with a price; if more than one is planned, its price counts more than once. List it once, under the visit it suits"

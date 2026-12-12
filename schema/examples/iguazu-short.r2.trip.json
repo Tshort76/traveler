@@ -1,6 +1,6 @@
 {
   "format": "traveler-trip",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "id": "argentina-2026-11",
   "revision": 2,
   "generatedAt": "2026-10-20T15:00:00Z",
@@ -214,6 +214,7 @@
       "kind": "booking",
       "booked": true,
       "stayId": "iguazu",
+      "visitId": "v-gran-aventura",
       "activityId": "gran-aventura",
       "ref": "Voucher in email",
       "price": {
@@ -863,6 +864,7 @@
       "title": "Arrive and work",
       "plan": [
         {
+          "id": "v-cafe-tortoni",
           "activityId": "cafe-tortoni",
           "slot": "evening"
         }
@@ -875,10 +877,12 @@
       "title": "Reserve at golden hour",
       "plan": [
         {
+          "id": "v-reserva-costanera-sur",
           "activityId": "reserva-costanera-sur",
           "slot": "afternoon"
         },
         {
+          "id": "v-don-julio",
           "activityId": "don-julio",
           "slot": "evening",
           "time": "20:30"
@@ -892,10 +896,12 @@
       "title": "Fly to Iguazú",
       "plan": [
         {
+          "id": "v-jardin-picaflores",
           "activityId": "jardin-picaflores",
           "slot": "afternoon"
         },
         {
+          "id": "v-hito-tres-fronteras",
           "activityId": "hito-tres-fronteras",
           "slot": "evening"
         }
@@ -908,19 +914,23 @@
       "note": "Boat at 10:30 first, then the Garganta del Diablo and the Upper Circuit; Lower Circuit to finish.",
       "plan": [
         {
+          "id": "v-garganta-del-diablo",
           "activityId": "garganta-del-diablo",
           "slot": "afternoon",
           "time": "13:00"
         },
         {
+          "id": "v-circuito-superior",
           "activityId": "circuito-superior",
           "slot": "morning"
         },
         {
+          "id": "v-circuito-inferior",
           "activityId": "circuito-inferior",
           "slot": "afternoon"
         },
         {
+          "id": "v-gran-aventura",
           "activityId": "gran-aventura",
           "slot": "morning",
           "time": "10:30"
@@ -934,10 +944,12 @@
       "title": "Work, then the market",
       "plan": [
         {
+          "id": "v-jardin-picaflores-2",
           "activityId": "jardin-picaflores",
           "slot": "afternoon"
         },
         {
+          "id": "v-feirinha",
           "activityId": "feirinha",
           "slot": "evening"
         }
@@ -950,6 +962,7 @@
       "kind": "work",
       "plan": [
         {
+          "id": "v-costanera-run",
           "activityId": "costanera-run",
           "slot": "afternoon"
         }
@@ -961,6 +974,7 @@
       "kind": "work",
       "plan": [
         {
+          "id": "v-la-aripuca",
           "activityId": "la-aripuca",
           "slot": "afternoon"
         }
@@ -984,10 +998,12 @@
       "note": "Recoleta cemetery in the morning, El Ateneo after lunch.",
       "plan": [
         {
+          "id": "v-recoleta-cemetery",
           "activityId": "recoleta-cemetery",
           "slot": "morning"
         },
         {
+          "id": "v-el-ateneo",
           "activityId": "el-ateneo",
           "slot": "afternoon"
         }
@@ -1001,6 +1017,7 @@
       "note": "The San Telmo fair end to end, then pack for the 21:00 flight.",
       "plan": [
         {
+          "id": "v-feria-san-telmo",
           "activityId": "feria-san-telmo",
           "slot": "morning"
         }

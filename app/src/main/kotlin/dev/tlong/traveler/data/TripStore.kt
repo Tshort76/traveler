@@ -7,6 +7,10 @@ import dev.tlong.traveler.domain.Export
 import dev.tlong.traveler.domain.normalized
 import dev.tlong.traveler.model.Trip
 import dev.tlong.traveler.model.TripJson
+import dev.tlong.traveler.model.TripReader
+import dev.tlong.traveler.model.TRIP_FORMAT_VERSION
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.EncodeDefault
@@ -146,7 +150,25 @@ class TripStore(private val dao: TripDao, private val clock: () -> Long = System
         return TripJson.writer.encodeToString(BackupFile.serializer(), BackupFile(createdAt = createdAt, trips = trips, templates = templates)) + "\n"
     }
 
-    fun readBackup(text: String): BackupFile = TripJson.reader.decodeFromString(BackupFile.serializer(), text)
+    fun readBackup(text: String): BackupFile {
+        // The backup envelope and the trip documents inside it have independent versions.
+        val root = TripJson.reader.parseToJsonElement(text).jsonObject
+        for (row in root.getValue("trips").jsonArray) {
+            for (key in listOf("base", "local")) {
+                val trip = row.jsonObject.getValue(key).jsonObject
+                TripReader.versionError(trip, TRIP_FORMAT_VERSION)?.let { error(it) }
+            }
+        }
+        val backup = TripJson.reader.decodeFromJsonElement(BackupFile.serializer(), root)
+        val errors = mutableListOf<String>()
+        for (row in backup.trips) {
+            require(row.base.id == row.local.id) { "The saved plan belongs to a different trip." }
+            TripReader.check(row.base, errors, mutableListOf())
+            TripReader.check(row.local, errors, mutableListOf())
+        }
+        require(errors.isEmpty()) { errors.first() }
+        return backup
+    }
 
     /** Restores the chosen trips; one that already exists is snapshotted before it is replaced. */
     suspend fun restore(trips: List<BackupTrip>) {

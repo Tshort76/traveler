@@ -4,7 +4,6 @@ import dev.tlong.traveler.model.Activity
 import dev.tlong.traveler.model.ItemStatus
 import dev.tlong.traveler.model.Slot
 import dev.tlong.traveler.model.Trip
-import dev.tlong.traveler.model.USER_DONE
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -25,7 +24,7 @@ fun suggestFor(
     val placed = trip.placementsOf(a.id)
     when {
         a.isWontDo -> SlotFit(a, SlotFit.Group.WONT_DO)
-        a.userStatus == USER_DONE || placed.any { ItemStatus.of(it.item.status) == ItemStatus.DONE } -> SlotFit(a, SlotFit.Group.PLANNED, "done")
+        placed.isNotEmpty() && placed.all { ItemStatus.of(it.item.status) == ItemStatus.DONE } -> SlotFit(a, SlotFit.Group.PLANNED, "done")
         placed.isNotEmpty() -> SlotFit(a, SlotFit.Group.PLANNED, "planned " + placed.mapNotNull { it.date.toDate()?.label() }.distinct().joinToString(", "))
         else -> misfit(trip, a, date, slot, time, freeMinutes, work)?.let { SlotFit(a, SlotFit.Group.OTHER, it) } ?: SlotFit(a, SlotFit.Group.FITS)
     }

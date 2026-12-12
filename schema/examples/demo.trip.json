@@ -1,6 +1,6 @@
 {
   "format": "traveler-trip",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "id": "demo-buenos-aires-madryn",
   "revision": 1,
   "generatedAt": "2026-10-05T12:00:00Z",
@@ -660,8 +660,7 @@
         "afternoon"
       ],
       "stars": 2,
-      "outdoor": false,
-      "userStatus": "done"
+      "outdoor": false
     },
     {
       "id": "don-julio",
@@ -687,14 +686,14 @@
       ],
       "hours": "Daily 12:00–16:00 and 19:00–01:00",
       "booking": {
-        "status": "booked",
-        "ref": "DJ-5521",
+        "status": "needed",
         "url": "https://www.parrilladonjulio.com/",
         "price": {
           "amount": 110,
           "currency": "USD",
           "note": "For two, with wine; about ARS 130,000"
-        }
+        },
+        "bookDaysBefore": 30
       },
       "url": "https://www.parrilladonjulio.com/"
     },
@@ -1096,7 +1095,8 @@
           "currency": "USD",
           "unit": "person",
           "note": "Boat only"
-        }
+        },
+        "status": "needed"
       },
       "url": "https://www.hydrosport.com.ar/"
     }
@@ -1120,7 +1120,8 @@
         "note": "Two people"
       },
       "notes": "Check in 30 minutes before at the Puerto Pirámides office.",
-      "origin": "user"
+      "origin": "user",
+      "visitId": "v-valdes-whales"
     },
     {
       "id": "team-call",
@@ -1138,6 +1139,24 @@
       "kind": "booking",
       "booked": false,
       "stayId": "palermo"
+    },
+    {
+      "id": "don-julio-booked",
+      "title": "Don Julio",
+      "date": "2027-10-18",
+      "start": "21:00",
+      "kind": "booking",
+      "booked": true,
+      "stayId": "palermo",
+      "activityId": "don-julio",
+      "visitId": "v-don-julio",
+      "ref": "DJ-5521",
+      "url": "https://www.parrilladonjulio.com/",
+      "price": {
+        "amount": 110,
+        "currency": "USD",
+        "note": "For two, with wine; about ARS 130,000"
+      }
     }
   ],
   "days": [
@@ -1155,16 +1174,19 @@
       "title": "Arrive; Palermo parks",
       "plan": [
         {
+          "id": "v-bosques-palermo",
           "activityId": "bosques-palermo",
           "slot": "afternoon",
           "status": "done"
         },
         {
+          "id": "v-palermo-soho",
           "activityId": "palermo-soho",
           "slot": "evening",
           "status": "done"
         },
         {
+          "id": "v-don-julio",
           "activityId": "don-julio",
           "slot": "evening",
           "time": "21:00"
@@ -1178,15 +1200,18 @@
       "title": "Work morning, Recoleta afternoon",
       "plan": [
         {
+          "id": "v-ride-along",
           "activityId": "ride-along",
           "slot": "afternoon",
           "time": "14:30"
         },
         {
+          "id": "v-avenida-alvear",
           "activityId": "avenida-alvear",
           "slot": "afternoon"
         },
         {
+          "id": "v-el-ateneo",
           "activityId": "el-ateneo",
           "slot": "evening",
           "status": "skipped",
@@ -1202,14 +1227,17 @@
       "note": "Drop bags in San Telmo before the Colón tour.",
       "plan": [
         {
+          "id": "v-plaza-de-mayo",
           "activityId": "plaza-de-mayo",
           "slot": "morning"
         },
         {
+          "id": "v-teatro-colon",
           "activityId": "teatro-colon",
           "slot": "afternoon"
         },
         {
+          "id": "v-cafe-tortoni",
           "activityId": "cafe-tortoni",
           "slot": "afternoon"
         }
@@ -1225,10 +1253,18 @@
       "title": "River reserve and Puerto Madero",
       "plan": [
         {
+          "id": "v-costanera-sur",
           "activityId": "costanera-sur",
           "slot": "morning"
         },
         {
+          "id": "v-mercado-san-telmo",
+          "activityId": "mercado-san-telmo",
+          "slot": "afternoon",
+          "status": "done"
+        },
+        {
+          "id": "v-puerto-madero",
           "activityId": "puerto-madero",
           "slot": "evening"
         }
@@ -1241,8 +1277,10 @@
       "title": "Fly south",
       "plan": [
         {
+          "id": "v-madryn-rambla",
           "activityId": "madryn-rambla",
-          "slot": "afternoon"
+          "slot": "afternoon",
+          "seriesId": "rambla-walks"
         }
       ]
     },
@@ -1253,9 +1291,17 @@
       "title": "Whales by boat",
       "plan": [
         {
+          "id": "v-valdes-whales",
           "activityId": "valdes-whales",
           "slot": "allday",
           "time": "09:30"
+        },
+        {
+          "id": "v-madryn-rambla-2",
+          "activityId": "madryn-rambla",
+          "seriesId": "rambla-walks",
+          "slot": "evening",
+          "durationMinutes": 30
         }
       ]
     },
@@ -1266,14 +1312,17 @@
       "title": "Whales from the beach",
       "plan": [
         {
+          "id": "v-el-doradillo",
           "activityId": "el-doradillo",
           "slot": "morning"
         },
         {
+          "id": "v-punta-cuevas",
           "activityId": "punta-cuevas",
           "slot": "afternoon"
         },
         {
+          "id": "v-indio-tehuelche",
           "activityId": "indio-tehuelche",
           "slot": "afternoon"
         }
@@ -1314,6 +1363,6 @@
   ],
   "validated": {
     "by": "validate_trip.py",
-    "hash": "26d4e760d8e0a6ea"
+    "hash": "4dfcef3d0b88ba65"
   }
 }

@@ -372,7 +372,7 @@ fun CheckRow(title: String, detail: String?, checked: Boolean, onChange: (Boolea
     }
 }
 
-/** Which trip, which stay for the ones whose stay fit none, which to add and which day plans to replace; duplicates are listed, not added. */
+/** Which trip, which stay for the ones whose stay fit none, which to add and which visit changes to apply; duplicates are listed, not added. */
 @Composable
 private fun ActivitiesReview(p: PendingImport.Activities, onCancel: () -> Unit, onAdd: (String, List<Activity>, List<ActivityImport.DayChange>) -> Unit) {
     val today = remember { LocalDate.now() }
@@ -384,11 +384,11 @@ private fun ActivitiesReview(p: PendingImport.Activities, onCancel: () -> Unit, 
     val chosen = plan.add.filter { it.id !in left }
     var leftDays by remember(plan) { mutableStateOf(emptySet<String>()) }
     // An unticked activity comes off the days that plan it too.
-    val days = plan.days.filter { it.date !in leftDays }.map { d -> d.copy(items = d.items.filter { it.activityId !in left }) }
+    val days = plan.days.filter { it.date !in leftDays }.mapNotNull { it.selected(left) }
     WithActions(
         actions = {
             Button(onClick = { onAdd(tripId, chosen, days) }, enabled = chosen.isNotEmpty() || days.isNotEmpty()) {
-                Text("Add ${chosen.size}" + if (days.isNotEmpty()) " + ${days.size} day${if (days.size == 1) "" else "s"}" else "")
+                Text(if (days.isEmpty()) "Add ${chosen.size}" else "Apply changes")
             }
             OutlinedButton(onClick = onCancel) { Text("Cancel") }
         },
@@ -412,8 +412,14 @@ private fun ActivitiesReview(p: PendingImport.Activities, onCancel: () -> Unit, 
     if (plan.days.isNotEmpty()) {
         SectionTitle("Days (${plan.days.size})")
         plan.days.forEach { d ->
-            val items = d.items.count { it.activityId !in left }
-            CheckRow(dayName(d.date), "$items planned" + if (d.replaced > 0) " · replaces ${d.replaced}" else "", checked = d.date !in leftDays) {
+            val selected = d.selected(left) ?: return@forEach
+            val summary = buildList {
+                val count = selected.items.size
+                if (count > 0) add("$count visit" + if (count == 1) "" else "s")
+                selected.movedFrom.values.distinct().forEach { add("from ${dayName(it)}") }
+                if (selected.removeIds.isNotEmpty()) add("replaces ${selected.removeIds.size}")
+            }
+            CheckRow(dayName(d.date), summary.joinToString(" · "), checked = d.date !in leftDays) {
                 leftDays = if (it) leftDays - d.date else leftDays + d.date
             }
         }

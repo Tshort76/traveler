@@ -285,9 +285,9 @@ fun BookingsList(
                 val dates = (linked?.let { trip.stay(it.stayId) }?.let { trip.datesOf(it) } ?: trip.dates()).map { it.toString() }
                 BookingDialog(
                     dates, b.date ?: dates.firstOrNull() ?: trip.startDate, b.record,
-                    suggestions = trip.activities.filter { linked == null || it.stayId == linked.stayId }, initialLinked = linked, travelers = trip.travelers ?: 1,
+                    suggestions = trip.activities.filter { linked == null || it.stayId == linked.stayId }, initialLinked = linked, visit = b.visit, travelers = trip.travelers ?: 1,
                     onDismiss = close,
-                    onDelete = delete,
+                    onDelete = delete.takeIf { b.record != null },
                 ) { input ->
                     close()
                     if (saveBooking(session, b.record, input)) undoable("Booked “${input.title}” on ${dayName(input.date)}")

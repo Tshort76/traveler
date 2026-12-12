@@ -25,17 +25,19 @@ private const val DEFAULT_MINUTES = 60L
 
 fun checkPlacement(
     trip: Trip, activity: Activity, date: LocalDate, slot: Slot, time: LocalTime?, ignoreRef: Edits.ItemRef? = null,
-    work: List<WorkBlock>? = null,
+    work: List<WorkBlock>? = null, durationMinutes: Int? = null,
 ): List<PlacementIssue> {
     val issues = mutableListOf<PlacementIssue>()
     val day = trip.day(date.toString())
     val stay = day?.let { trip.stayOf(it) } ?: trip.stayFor(date)
-    val minutes = (activity.duration?.minutes?.toLong() ?: DEFAULT_MINUTES).coerceAtLeast(15)
+    val minutes = ((durationMinutes ?: ignoreRef?.let { trip.visit(it.visitId)?.item?.durationMinutes } ?: activity.duration?.minutes)?.toLong() ?: DEFAULT_MINUTES).coerceAtLeast(15)
 
     val busy = mutableListOf<Busy>()
-    trip.commitments.filter { it.date == date.toString() && it.isBooked && it.activityId != activity.id }.forEach { c ->
+    trip.commitments.filter { it.date == date.toString() && it.isBooked && (ignoreRef == null || it.visitId != ignoreRef.visitId) }.forEach { c ->
         val s = c.start?.toTime() ?: return@forEach
-        val e = c.end?.toTime() ?: s.plusMinutes(DEFAULT_MINUTES)
+        val item = day?.plan?.find { it.id == c.visitId }
+        val length = item?.visitMinutes(trip.activity(item.activityId), c)?.toLong() ?: DEFAULT_MINUTES
+        val e = c.end?.toTime() ?: s.plusMinutes(length)
         busy += Busy(s, e, "booked: ${c.title} ${s.hhmm()}–${e.hhmm()}")
     }
     trip.transfers.filter { it.date == date.toString() }.forEach { t ->
@@ -88,7 +90,7 @@ fun checkPlacement(
         issues += PlacementIssue(PlacementIssue.Kind.OTHER_STAY, "This is a ${home} suggestion; this day is in ${stay.name}.")
     }
 
-    val elsewhere = trip.placementsOf(activity.id).filterNot { ignoreRef != null && it.date == ignoreRef.date && it.index == ignoreRef.index }
+    val elsewhere = trip.placementsOf(activity.id).filterNot { ignoreRef != null && it.item.id == ignoreRef.visitId }
     if (elsewhere.isNotEmpty()) {
         val where = elsewhere.mapNotNull { it.date.toDate()?.label() }.distinct().joinToString(", ")
         issues += PlacementIssue(PlacementIssue.Kind.ALREADY_PLANNED, "Already planned on $where — adding it again is fine if you mean to.")
@@ -114,10 +116,10 @@ private fun freeMinutes(window: ClosedRange<LocalTime>, busy: List<Busy>): Long 
  */
 fun dayWarnings(trip: Trip, date: LocalDate): List<String> {
     val day = trip.day(date.toString()) ?: return emptyList()
-    return day.plan.mapIndexedNotNull { i, item ->
-        val a = trip.activity(item.activityId) ?: return@mapIndexedNotNull null
-        val t = item.time?.toTime() ?: return@mapIndexedNotNull null
-        checkPlacement(trip, a, date, Slot.of(item.slot), t, Edits.ItemRef(day.date, i))
+    return day.plan.mapNotNull { item ->
+        val a = trip.activity(item.activityId) ?: return@mapNotNull null
+        val t = item.time?.toTime() ?: return@mapNotNull null
+        checkPlacement(trip, a, date, Slot.of(item.slot), t, Edits.ItemRef(day.date, item.id))
             .firstOrNull { it.kind == PlacementIssue.Kind.BOOKED }?.let { "${a.name}: ${it.message}" }
     }
 }

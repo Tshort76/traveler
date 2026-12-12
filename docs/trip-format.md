@@ -1,4 +1,4 @@
-# Trip file format (`traveler-trip`, version 1)
+# Trip file format (`traveler-trip`, version 2)
 
 A trip file is one JSON document describing one trip. An assistant writes it, Traveler imports it, the traveler edits it on the phone, and Traveler exports it again — so the same file makes the round trip in both directions. This page is the contract. `schema/trip.schema.json` is the machine-readable copy, `tools/validate_trip.py` checks a file against it, and `prompts/` holds the instructions you give an LLM.
 
@@ -14,11 +14,13 @@ Trip ─┬─ stays[]        a period based in one place (a return to the same 
       └─ days[]         the suggested plan: per date, an optional note and activities placed in slots
 ```
 
-An activity exists once, in `activities`. A day's plan points at activities by id. An activity no day points at is "in the pool"; removing it from a day returns it there. That separation is what lets the traveler move things around without losing them.
+An **activity** describes an idea once. A **visit** in `days[].plan` schedules it once. Two dinners at the same restaurant use the same activity and different visits. A **reservation** is a commitment linked to a specific visit. Unscheduling one visit leaves the idea and other visits intact.
+
+Trip files and activity patches both require `formatVersion: 2`. Version 1 files cannot identify visits and are rejected.
 
 ## Rules that make revisions safe
 
-1. **Every `id` is stable.** When revising a trip, keep every id you were given and mint new ids only for new things. Ids are lower-case slugs (`garganta-del-diablo`, `bsas-2`), unique within their list.
+1. **Every `id` is stable.** When revising a trip, keep every id you were given and mint new ids only for new things. Ids are lower-case slugs (`garganta-del-diablo`, `bsas-2`), unique within their list. Visit ids are unique across every day in the trip, including when an activity repeats.
 2. **The trip `id` never changes** across revisions. A new trip gets a new id.
 3. **`revision` goes up by one** each time you produce a new version of the trip.
 4. **Fields named `origin`, `userEdited`, `userNote` and `userStatus` are written by the app.** Keep them exactly as given. An item with `"origin": "user"` is the traveler's own entry: never delete or reword it. A field listed in `userEdited` holds the traveler's wording: do not overwrite it — propose changes in your reply instead.
@@ -29,7 +31,7 @@ An activity exists once, in `activities`. A day's plan points at activities by i
 | Field | Req | Type | Meaning |
 |---|---|---|---|
 | `format` | ✓ | `"traveler-trip"` | Identifies the file. |
-| `formatVersion` | ✓ | `1` | This document. |
+| `formatVersion` | ✓ | `2` | This document. |
 | `id` | ✓ | slug | Stable across revisions. |
 | `revision` | ✓ | integer ≥ 1 | Bump on each new version. |
 | `generatedAt` | | ISO date-time | When this revision was written. Used to warn about importing an older copy. |
@@ -84,7 +86,7 @@ A stay is a period based in one location. A return to the same city is a **separ
 
 **Price** — `{ "amount": number, "max"?: number, "currency"?: "USD", "unit"?: "total" | "night" | "person", "note"? }`. `amount` alone is one figure; `amount` to `max` is a range. `unit` says what it is for: the whole item (the default), one night (lodging only; multiplied by the stay's nights), or one traveler (multiplied by the trip's `travelers`). A return ticket's later legs carry `amount` 0, so the fare counts once. `currency` is an ISO code and defaults to USD; assistants write USD, converted approximately, with the local price in `note`. Until the item is booked, a price is an estimate; once booked, it is what was paid. The app's Bookings screen totals them per currency.
 
-**Booking guidance**, on lodging, a Booking and a commitment: `url` is where to book (the official site or the operator), `bookDaysBefore` how many days before the item's date to book it by, and `how` one or two sentences on how to book it. The app counts back from the item's current date (check-in, the departure, the day an activity is planned on), so the deadline moves with a planned day. An open item is due from a week before its book-by date, and stays due once that date passes; each row shows it, and the Bookings tab (lodging and travel) or the 🎟️ Events chip (everything else) turns red. Typical leads: 21 for a domestic or regional flight and for lodging, 60 for a long-haul flight, 7 for an interchangeable tour, 1 for a timed admission; something to book as soon as it is chosen (a particular concert, a capped tour) gets the days from now to its date. A paid entry bought at the door or on the day (most museums, gardens, parks) has a booking with status `onsite`: its price, no `bookDaysBefore`, and no place on the Bookings screen. A free one has no booking. Files from before `bookDaysBefore` carry `priority` 1–3, which the app still reads (1 is due now, 2 is 14 days, 3 is 1 day) and the full check asks to replace.
+**Booking guidance**, on lodging, a Booking and a commitment: `url` is where to book (the official site or the operator), `bookDaysBefore` how many days before the item's date to book it by, and `how` one or two sentences on how to book it. The app counts back from the item's current date (check-in, the departure, the day an activity is planned on), so the deadline moves with a planned day. An open item is due from a week before its book-by date, and stays due once that date passes; each row shows it, and the Bookings tab (lodging and travel) or the 🎟️ Events chip (everything else) turns red. Typical leads: 21 for a domestic or regional flight and for lodging, 60 for a long-haul flight, 7 for an interchangeable tour, 1 for a timed admission; something to book as soon as it is chosen (a particular concert, a capped tour) gets the days from now to its date. A paid entry bought at the door or on the day (most museums, gardens, parks) has a booking with status `onsite`: its price, no `bookDaysBefore`, and no place on the Bookings screen. A free one has no booking.
 
 **Climate** — `{ "highC": 22, "lowC": 12, "flags"?: ["rainy"] }`. The typical daytime high and night-time low in °C for the place at that time of year: climate normals, not a forecast. `flags` names the seasonal concerns worth packing for, from `dry`, `rainy`, `stormy`, `windy`, `humid` and `snowy`; leave it out when none stands out. The stay card shows the range, in °F on a phone set to the US, with a glyph per flag.
 
@@ -94,7 +96,7 @@ A stay is a period based in one location. A return to the same city is a **separ
 
 `{ "id", "from": stayId, "to": stayId, "date", "mode": "flight"|"train"|"bus"|"boat"|"ferry"|"car"|"taxi"|"hike"|"other", "depart"?: "HH:MM", "arrive"?: "HH:MM", "details"?, "fromPlace"?: Place, "toPlace"?: Place, "booking"?: Booking }`
 
-**Booking** — `{ "status": "booked"|"tentative"|"needed"|"onsite", "ref"?, "url"?, "bookDaysBefore"?: days, "how"?, "price"?: Price }`. A flight, train, bus or boat transfer is listed on the Bookings screen even without one.
+**Transfer booking** — `{ "status": "booked"|"tentative"|"needed"|"onsite", "ref"?, "url"?, "bookDaysBefore"?: days, "how"?, "price"?: Price }`. A flight, train, bus or boat transfer is listed on the Bookings screen even without one.
 
 `mode` is the main vehicle; the app shows it as an icon. For `"other"`, the app shows the first vehicle the `details` name.
 
@@ -121,12 +123,12 @@ Times are local to the place they happen.
 | `hours` | | string | Opening hours as a human sentence, only if verified. |
 | `availability` | | Window[] | Machine-readable opening windows: `{ "days"?: ["tue",…], "start"?: "HH:MM", "end"?: "HH:MM", "note"? }`. Used to warn when a plan puts it outside them. |
 | `practical` | | object | Any of `transport`, `booking`, `cost`, `weather`, `access`, `tips` — strings. |
-| `booking` | | Booking | Set when it needs a reservation or ticket: `{ "status": "needed", "price": {…} }`. It then appears on the Bookings screen; booking it in the app adds a commitment linked to it. `"status": "onsite"` is a paid entry bought at the door: the app shows its price on the activity but leaves it off Bookings. |
+| `booking` | | object | Booking advice only. Use `{"status":"needed"}` for reservations and advance tickets, `{"status":"onsite"}` for paid admission at the door. Optional fields are `price`, `bookDaysBefore`, `how` and `url`. Omit this object for a free activity. Put confirmations and reference numbers on commitments. |
 | `confidence` | | enum | Retired: still accepted, ignored by the app. Don't write it. |
 | `checkedOn` | | ISO date | When details were last verified. |
 | `url`, `sources` | | URL, URL[] | Official site; where the facts came from. |
 | `origin`, `userEdited`, `userNote` | | | **App-written.** See the rules above. |
-| `userStatus` | | enum | **App-written.** `"done"`: the traveler did it. `"wontdo"`: not interested; don't plan it or suggest it again. |
+| `userStatus` | | enum | **App-written.** The only value is `"wontdo"`. The traveler is uninterested. Preserve it and avoid suggesting the activity again. Completion belongs to a visit. |
 
 Category tags: 🏛️ architecture · 🌿 nature · ☕ coffee · 🍽️ food · 🎨 art · 🛍️ shopping · 📸 viewpoint · 🏃 run/hike · 🧗 climbing · 🚶 walk · 🏡 neighborhood · 💻 work · 🚗 driving · 🎭 culture · 🌊 water · 🌲 forest · 🏔️ mountains · 📚 books · 🎵 music · 🍸 bar · 💃 dance · 🏊 swimming
 
@@ -134,15 +136,17 @@ Category tags: 🏛️ architecture · 🌿 nature · ☕ coffee · 🍽️ food
 
 Something fixed on a date that the plan must work around.
 
-`{ "id", "title", "date", "start"?: "HH:MM", "end"?: "HH:MM", "kind": "booking"|"appointment"|"work"|"other", "booked"?: bool, "stayId"?, "place"?, "ref"?, "url"?, "bookDaysBefore"?, "how"?, "price"?: Price, "notes"?, "activityId"? }`
+`{ "id", "title", "date", "start"?: "HH:MM", "end"?: "HH:MM", "kind": "booking"|"appointment"|"work"|"other", "booked"?: bool, "stayId"?, "place"?, "ref"?, "url"?, "bookDaysBefore"?, "how"?, "price"?: Price, "notes"?, "activityId"?, "visitId"? }`
 
-`booked: true` means a reservation exists outside the app. The app never moves it and warns before anything is planned on top of it. `activityId` links a booked tour to the activity it is for. A commitment of kind `booking`, or any booked one, appears on the Bookings screen. Recurring work hours belong in the stay's `workRhythm`, not here.
+`booked: true` means a real reservation exists. For an activity reservation, include **both** `activityId` and `visitId`. The visit must have that activity id and fall on the same date. A visit can have at most one linked commitment. Its `start` takes precedence over the visit’s suggested time. When the reservation changes, update that commitment and its linked visit together. Other visits remain independent.
+
+Omit both ids for standalone plans such as an airport pickup or a work call. A commitment of kind `booking`, or any booked one, appears on the Bookings screen. Recurring work hours belong in the stay's `workRhythm`.
 
 ## Desktop planning details
 
-Optional top-level `planning[]` attaches research to existing bookables without duplicating reservation facts. Each entry has `id` (a key such as `transfer:fly-south`, `lodging:madryn`, `activity:tour` or `commitment:airport-taxi`) and `type` (`flight`, `transfer`, `lodging`, `event`). Optional fields are `status` (`research`, the default; `ready`; `resolved` for an arrangement requiring no reservation), `title`, `stayId`, `nextAction`, `notes`, `critical` (default true), `fields` (a dictionary of human-readable labels to strings), and `options` (objects with `name`, optional `url`, `estimate`, `notes`). `flightId` and `journey` (`departure` or `arrival`) associate an airport ground journey with a flight record.
+Optional top-level `planning[]` attaches research to existing bookables without duplicating reservation facts. Each entry has `id` (a key such as `transfer:fly-south`, `lodging:madryn`, `activity:tour`, `visit:v-don-julio` or `commitment:airport-taxi`) and `type` (`flight`, `transfer`, `lodging`, `event`). Optional fields are `status` (`research`, the default; `ready`; `resolved` for an arrangement requiring no reservation), `title`, `stayId`, `nextAction`, `notes`, `critical` (default true), `fields` (a dictionary of human-readable labels to strings), and `options` (objects with `name`, optional `url`, `estimate`, `notes`). `flightId` and `journey` (`departure` or `arrival`) associate an airport ground journey with a flight record.
 
-The source entity's booked state is authoritative; `resolved` never claims a reservation exists. A resolved item stays visible but is not due or unresolved. New ground arrangements are ordinary `kind: "booking"` commitments, even before reservation. New flights are transfers; lodging belongs to an existing stay. Entries whose source was removed are retained for reconciliation and ignored by the booking list. Research survives app import/export and merges by the planning entry's stable key. Older apps ignore these optional details, so use an updated app before exporting research back to desktop.
+The source entity's booked state is authoritative; `resolved` never claims a reservation exists. A resolved item stays visible but is not due or unresolved. New ground arrangements are ordinary `kind: "booking"` commitments, even before reservation. New flights are transfers; lodging belongs to an existing stay. Entries whose source was removed are retained for reconciliation and ignored by the booking list. Research survives app import/export and merges by the planning entry's stable key.
 
 ## Day
 
@@ -153,30 +157,55 @@ The source entity's booked state is authoritative; `resolved` never claims a res
 | `kind` | | enum | `"plan"` (default), `"work"`, `"rest"`, `"travel"`, `"free"`. A work, rest or travel day may have an empty plan — never invent an outing to fill it. |
 | `title` | | string | A few words: `"Brazilian side"`. |
 | `note` | | string | The traveler's own note for the day, written in the app. An assistant leaves it out: the app shows a day note only when the traveler wrote it. |
-| `plan` | | Item[] | Activities placed on this day, in order. |
+| `plan` | | Visit[] | Visits scheduled on this day, in order. |
 | `userEdited` | | string[] | **App-written.** |
 
-**Item** — `{ "activityId", "slot": "morning"|"afternoon"|"evening"|"allday", "time"?: "HH:MM", "status"?: "proposed"|"done"|"skipped", "note"? }`. A `time` makes it a fixed-time item; without one it is loosely ordered within its slot. Status defaults to `proposed`.
+## Visit
 
-## Activities file (`traveler-activities`, version 1)
+| Field | Req | Meaning |
+|---|---|---|
+| `id` | ✓ | Nonblank string unique among all visits in the trip. Keep it when moving the visit. |
+| `activityId` | ✓ | The idea being scheduled. |
+| `slot` | ✓ | `morning`, `afternoon`, `evening` or `allday`. |
+| `time` | | Local `HH:MM`. Omit for a flexible visit within the slot. |
+| `durationMinutes` | | Integer from 1 through 1440. Overrides the activity’s duration for this visit only. |
+| `seriesId` | | Shared nonblank string grouping repeated visits. Write one visit per occurrence, each with its own id. |
+| `status` | | `proposed` (default), `done` or `skipped`. Preserve the traveler's choice. |
+| `note` | | Text about this visit only. |
 
-New activities for a trip, written without the trip file at hand: in a fresh chat, say, or by another assistant. It can also carry day plans drafted in that chat. Importing adds the activities and changes nothing else, except that each day in `days` replaces that date's suggested plan.
+## Activities file (`traveler-activities`, version 2)
+
+Send new ideas in `activities`, scheduled visits in `days`, or both. A patch needs at least one activity or day. The following patch schedules two walks using an existing activity. It leaves the other visits on both dates alone.
 
 ```json
-{ "format": "traveler-activities", "formatVersion": 1, "tripId": "argentina-2027",
-  "activities": [ { "id": "punta-tombo", "stayId": "puerto-madryn", "name": "Punta Tombo penguin colony", "stars": 3, "place": { "lat": -44.05, "lng": -65.22 } } ] }
+{
+  "format": "traveler-activities",
+  "formatVersion": 2,
+  "tripId": "demo-buenos-aires-madryn",
+  "days": [
+    {"date": "2027-10-22", "plan": [
+      {"id": "v-madryn-rambla", "activityId": "madryn-rambla", "slot": "afternoon", "seriesId": "rambla-walks"}
+    ]},
+    {"date": "2027-10-23", "plan": [
+      {"id": "v-madryn-rambla-2", "activityId": "madryn-rambla", "slot": "evening", "seriesId": "rambla-walks", "durationMinutes": 30}
+    ]}
+  ]
+}
 ```
 
-| Field | Req | Type | Notes |
-|---|---|---|---|
-| `format` | ✓ | `"traveler-activities"` | |
-| `formatVersion` | ✓ | `1` | |
-| `tripId` | | id | The trip's id if known. Without it, the app picks the trip most of the stays fit, and the traveler can change it. |
-| `generatedAt`, `generatedBy`, `validated` | | | As in a trip file. |
-| `activities` | ✓ | Activity[] | At least one, each a full Activity as above. |
-| `days` | | `{date, plan: Item[]}`[] | Drafted day plans. Every `activityId` is an activity in this file; one the stay already has (same name) is matched to it rather than added again. |
+| Field | Req | Meaning |
+|---|---|---|
+| `format`, `formatVersion` | ✓ | `"traveler-activities"` and `2`. |
+| `tripId` | | Use the trip id when known, especially when referencing existing visits. The app skips day updates targeting a different trip. |
+| `generatedAt`, `generatedBy`, `validated` | | As in a trip file. |
+| `activities` | | New, complete Activity objects. A duplicate name within the stay matches the existing activity. |
+| `days` | | One entry per date, each with `date`, `plan` (Visit[]), optional `mode` and optional `replaceSlot`. |
 
-An activity's `stayId` is the stay's id, or a slug of its name (`"puerto-madryn"`) when the id is unknown. The app matches the id, then the name, then a name that starts with it; a city visited twice takes its current or next visit. One that fits no stay goes to a stay the traveler picks on the preview. An activity whose name is already in that stay is skipped, and a taken `id` gets a suffix. A day in `days` replaces that date's plan, except items the traveler marked done, items whose activity is booked, and the traveler's own entries, which stay; a date outside the trip is skipped. `schema/examples/demo.activities.json` is a worked example for the demo trip.
+**Adding and moving.** The default `"mode":"upsert"` adds new visit ids and updates existing ones. Move a visit by including its id once on the destination day with the same activity id. Include its slot and any exact time to keep. Omission of the time makes it flexible. Other visits are untouched. A repeated import with the same ids does not create duplicate visits.
+
+**Replacing.** Use `"mode":"replace"` only to replan a whole day, or add `"replaceSlot":"afternoon"` to limit it to one slot. All incoming visits must fall within the selected scope. An empty `plan` clears the eligible visits in that scope. The app keeps completed visits, visits to the traveler's own activities and visits with linked commitments. A patch cannot change their status or replace their reservations. Use a trip revision to update a reservation. See [the demo patch](../schema/examples/demo.activities.json).
+
+**Matching.** Each `activityId` can reference the patch or the target trip. The standalone validator cannot check ids against the phone's trip. The app checks them at import and skips incomplete replacements. Give a new activity the stay's id or a slug of its name (`puerto-madryn`). The app matches by id, then by name or name prefix. When a city appears twice, the app prefers a current or future stay. Choose a fallback stay on the preview for unmatched activities. The app suffixes colliding activity ids for new ideas.
 
 ## What the app does with a file
 
@@ -184,5 +213,5 @@ An activity's `stayId` is the stay's id, or a slug of its name (`"puerto-madryn"
 - **Known trip id, same content** → "already imported", nothing changes.
 - **Known trip id, new content** → a revision: the app compares the incoming file with the version it last imported and with the traveler's current plan, lists what changed, keeps the traveler's edits, asks about anything both sides changed, and keeps a snapshot so the import can be undone.
 - **Lower `revision` or older `generatedAt` than the copy in use** → a warning before anything happens.
-- **An activities file** → a preview of what joins which stay, with any already there listed as skipped, and of each day plan it replaces; the traveler unticks what they don't want and adds the rest in one step, which History can undo.
+- **An activities file** → a preview of what joins which stay, with any already there listed as skipped, and of the visits added, moved or removed; the traveler unticks what they don't want and adds the rest in one step, which History can undo.
 - **Export** writes the current plan — the traveler's edits included — in this same format, with `origin`, `userEdited`, `userNote` and `userStatus` filled in, so an assistant can revise it and the app can merge the result.

@@ -43,7 +43,7 @@ Defined at `model/Trip.kt:20`. Written by an assistant, by `Export.tripFile` (`d
 
 | Field | Type | Notes |
 |---|---|---|
-| `format`, `formatVersion` | string, int | `traveler-trip` and 1; always written. A higher version is refused with a plain message |
+| `format`, `formatVersion` | string, int | `traveler-trip` and 2 are always written. Other versions are refused with a plain message |
 | `id` | string | Stable across revisions; the merge and the duplicate check depend on it |
 | `revision` | int | The assistant raises it on each new version; export keeps the base revision |
 | `title`, `startDate`, `endDate` | string | ISO dates |
@@ -62,7 +62,7 @@ From `schema/examples/demo.trip.json`, **written to shape**.
 ```json
 {
   "format": "traveler-trip",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "id": "demo-buenos-aires-madryn",
   "revision": 1,
   "generatedBy": "Traveler demo",
@@ -137,7 +137,7 @@ Defined at `model/Trip.kt:178`.
 | `place`, `duration`, `availability`, `hours` | various | What the placement checks read |
 | `booking` | `Booking` | Status, priority 1–3, price, link and how to book |
 | `origin` | string | `user` for an entry you added |
-| `userEdited`, `userNote`, `userStatus` | list, string, enum | Your changes, your note, and done or won't do; never taken from a file |
+| `userEdited`, `userNote`, `userStatus` | list, string, enum | Your changes, your note, and won't do; never taken from a file |
 
 <details>
 <summary>Example: the Teatro Colón tour, which needs booking</summary>
@@ -174,7 +174,7 @@ Defined at `model/Trip.kt:262` and `model/Trip.kt:273`.
 |---|---|---|
 | `date`, `stayId` | string | Days are matched by date in a merge |
 | `kind` | string | `plan`, `travel`, `rest` and the like |
-| `plan` | list of `PlanItem` | Each names an activity, a slot (`morning`, `afternoon`, `evening`, `allday`), an optional time and a status (`proposed`, `done`, `skipped`) |
+| `plan` | list of `PlanItem` | Each visit has a unique `id`, optional `seriesId` and `durationMinutes`, an activity, a slot (`morning`, `afternoon`, `evening`, `allday`), an optional time and a status (`proposed`, `done`, `skipped`) |
 
 <details>
 <summary>Example: the first full day in Palermo</summary>
@@ -188,9 +188,9 @@ From `schema/examples/demo.trip.json`, **written to shape**.
   "kind": "plan",
   "title": "Arrive; Palermo parks",
   "plan": [
-    { "activityId": "bosques-palermo", "slot": "afternoon", "status": "done" },
-    { "activityId": "palermo-soho", "slot": "evening", "status": "done" },
-    { "activityId": "don-julio", "slot": "evening", "time": "21:00" }
+    { "id": "v-bosques-palermo", "activityId": "bosques-palermo", "slot": "afternoon", "status": "done" },
+    { "id": "v-palermo-soho", "activityId": "palermo-soho", "slot": "evening", "status": "done" },
+    { "id": "v-don-julio", "activityId": "don-julio", "slot": "evening", "time": "21:00" }
   ]
 }
 ```
@@ -217,6 +217,7 @@ From `schema/examples/demo.trip.json`, **written to shape**.
   "booked": true,
   "stayId": "madryn",
   "activityId": "valdes-whales",
+  "visitId": "v-valdes-whales",
   "ref": "HS-20931",
   "price": { "amount": 190, "currency": "USD", "note": "Two people" },
   "origin": "user"
@@ -280,7 +281,7 @@ erDiagram
   trips ||--o{ snapshots : "tripId"
 ```
 
-Both tables are in `traveler.db`, defined at `data/Database.kt:27` and `data/Database.kt:58`. The other `trips` columns (title, dates, revision, archived, export time and hash) exist so the trip list can draw without parsing the documents.
+Both tables are in `traveler-v2.db`, defined at `data/Database.kt:27` and `data/Database.kt:58`. The other `trips` columns (title, dates, revision, archived, export time and hash) exist so the trip list can draw without parsing the documents.
 
 | Store | Written by | Read by |
 |---|---|---|

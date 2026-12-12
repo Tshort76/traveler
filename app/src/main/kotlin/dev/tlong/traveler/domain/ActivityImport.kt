@@ -9,33 +9,52 @@ import dev.tlong.traveler.model.Trip
 import java.text.Normalizer
 import java.time.LocalDate
 
-/**
- * Fitting an activities file into a trip: which trip it is for, which stay each activity joins,
- * and which are already there. Adding never changes or removes anything the trip has, except that
- * the file's days replace those dates' suggested plans.
- */
+/** Resolve each idea to a stay, then apply only the visit changes selected in the preview. */
 object ActivityImport {
 
     data class Skip(val name: String, val reason: String)
 
-    /** A file's day for [date]: [items] name trip activities; [replaced] is how many current items it takes off. */
-    data class DayChange(val date: String, val items: List<PlanItem>, val replaced: Int)
+    /** Capture exactly which visits can be removed so an edit after preview cannot broaden the scope. */
+    data class DayChange(
+        val date: String,
+        val items: List<PlanItem>,
+        val removeIds: Set<String> = emptySet(),
+        val movedFrom: Map<String, String> = emptyMap(),
+    ) {
+        fun selected(excludeActivities: Set<String>): DayChange? {
+            val selected = items.filter { it.activityId !in excludeActivities }
+            if (items.isNotEmpty() && selected.isEmpty()) return null
+            return copy(items = selected, movedFrom = movedFrom.filterKeys { id -> selected.any { it.id == id } })
+        }
+    }
 
     /** [add] carry the stay they join; [unmatched] are the file's ids whose stay fit none and went to the fallback. */
     data class Plan(val add: List<Activity>, val unmatched: Set<String>, val skipped: List<Skip>, val days: List<DayChange> = emptyList())
 
-    /** What a file's day leaves in place: what the traveler did, booked or added themselves. */
-    fun keeps(trip: Trip, item: PlanItem): Boolean {
-        if (ItemStatus.of(item.status) == ItemStatus.DONE) return true
-        val a = trip.activity(item.activityId) ?: return false
-        return a.isCustom || trip.isBooked(a)
-    }
+    /** A patch never breaks a commitment link or rewrites a completed or personal visit. */
+    fun keeps(trip: Trip, item: PlanItem): Boolean =
+        ItemStatus.of(item.status) == ItemStatus.DONE || trip.activity(item.activityId)?.isCustom == true ||
+            trip.commitments.any { it.visitId == item.id }
 
-    /** Replaces each day's plan with its kept items plus [days]' items; the trip must already hold the added activities. */
-    fun applyDays(trip: Trip, days: List<DayChange>): Trip = days.fold(trip) { t, change ->
-        val kept = t.day(change.date)?.plan.orEmpty().filter { keeps(t, it) }
-        val keptIds = kept.map { it.activityId }.toSet()
-        Edits.setPlan(t, change.date, kept + change.items.filter { it.activityId !in keptIds })
+    /** Apply moves and replacements together, so exchanging visits between dates is order-independent. */
+    fun applyDays(trip: Trip, days: List<DayChange>): Trip {
+        val changes = days.associateBy { it.date }
+        val destination = days.flatMap { d -> d.items.map { it.id to d.date } }.toMap()
+        val protectedIds = trip.days.flatMap { it.plan }.filter { keeps(trip, it) }.map { it.id }.toSet()
+        return trip.days.fold(trip) { t, day ->
+            val change = changes[day.date]
+            val pending = change?.items.orEmpty().filterNot { it.id in protectedIds }.associateBy { it.id }.toMutableMap()
+            val kept = day.plan.mapNotNull { item ->
+                when {
+                    item.id in protectedIds -> item
+                    item.id in change?.removeIds.orEmpty() -> null
+                    item.id in destination && destination[item.id] != day.date -> null
+                    else -> pending.remove(item.id) ?: item
+                }
+            }
+            val next = kept + pending.values
+            if (next == day.plan) t else Edits.setPlan(t, day.date, next)
+        }
     }
 
     /** Lowercase, no accents, words joined by hyphens: "Puerto Iguazú" → "puerto-iguazu". */
@@ -98,10 +117,59 @@ object ActivityImport {
             // A suggestion like any other: the app's own fields start empty.
             add += a.copy(id = id, stayId = stay.id, origin = null, userEdited = emptyList(), userNote = null, userStatus = null)
         }
+        // References to existing ideas need no duplicate activity in the patch.
+        val supplied = file.activities.map { it.id }.toSet()
+        trip.activities.filterNot { it.id in supplied }.forEach { idOf[it.id] = it.id }
+        val visits = trip.days.flatMap { d -> d.plan.map { item -> Placement(d.date, item) } }.associateBy { it.item.id }
         val days = file.days.mapNotNull { d ->
-            val current = trip.day(d.date) ?: run { skipped += Skip(d.date, "not a day of this trip"); return@mapNotNull null }
-            val items = d.plan.mapNotNull { item -> idOf[item.activityId]?.let { item.copy(activityId = it, status = null) } }
-            DayChange(d.date, items, current.plan.count { !keeps(trip, it) })
+            val current = trip.day(d.date)
+            if (current == null || d.date !in trip.startDate..trip.endDate) {
+                skipped += Skip(d.date, "not a day of this trip")
+                return@mapNotNull null
+            }
+            if (file.tripId != null && file.tripId != trip.id) {
+                skipped += Skip(d.date, "this plan names a different trip")
+                return@mapNotNull null
+            }
+            val replace = d.mode == "replace"
+            val moved = mutableMapOf<String, String>()
+            val items = mutableListOf<PlanItem>()
+            var invalid = false
+            for (item in d.plan) {
+                val activityId = idOf[item.activityId]
+                val prior = visits[item.id]
+                val old = prior?.item
+                val reason = when {
+                    activityId == null -> "unknown activity ${item.activityId}"
+                    old != null && old.activityId != activityId -> "visit id belongs to another activity"
+                    replace && prior != null && (prior.date != d.date || (d.replaceSlot != null && prior.item.slot != d.replaceSlot)) ->
+                        "visit outside the replacement scope"
+                    else -> null
+                }
+                if (reason != null) {
+                    skipped += Skip(item.id, reason)
+                    invalid = true
+                    continue
+                }
+                if (old != null && keeps(trip, old)) {
+                    skipped += Skip(item.id, "kept your visit")
+                    continue
+                }
+                if (prior != null && prior.date != d.date) moved[item.id] = prior.date
+                items += item.copy(
+                    activityId = requireNotNull(activityId), status = old?.status,
+                    note = item.note ?: old?.note, seriesId = item.seriesId ?: old?.seriesId,
+                    durationMinutes = item.durationMinutes ?: old?.durationMinutes,
+                )
+            }
+            if (replace && invalid) {
+                skipped += Skip(d.date, "incomplete replacement")
+                return@mapNotNull null
+            }
+            val remove = if (!replace) emptySet() else current.plan.filter {
+                (d.replaceSlot == null || it.slot == d.replaceSlot) && !keeps(trip, it)
+            }.map { it.id }.toSet()
+            DayChange(d.date, items, remove, moved).takeIf { items.isNotEmpty() || remove.isNotEmpty() }
         }
         return Plan(add, unmatched, skipped, days)
     }

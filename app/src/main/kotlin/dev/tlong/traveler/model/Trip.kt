@@ -13,7 +13,7 @@ import kotlinx.serialization.Serializable
  */
 
 const val TRIP_FORMAT = "traveler-trip"
-const val TRIP_FORMAT_VERSION = 1
+const val TRIP_FORMAT_VERSION = 2
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -48,27 +48,33 @@ data class Trip(
 )
 
 const val ACTIVITIES_FORMAT = "traveler-activities"
-const val ACTIVITIES_FORMAT_VERSION = 1
+const val ACTIVITIES_FORMAT_VERSION = 2
 
 /**
  * New activities for a trip, written without the trip file at hand. Each activity's `stayId` is the
- * stay's id or a slug of its name; [tripId] may be absent. The import only ever adds.
+ * stay's id or a slug of its name; [tripId] may be absent. A patch names visits by stable id.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ActivityFile(
-    val format: String = ACTIVITIES_FORMAT,
-    val formatVersion: Int = ACTIVITIES_FORMAT_VERSION,
+    @EncodeDefault val format: String = ACTIVITIES_FORMAT,
+    @EncodeDefault val formatVersion: Int = ACTIVITIES_FORMAT_VERSION,
     val tripId: String? = null,
     val generatedAt: String? = null,
     val generatedBy: String? = null,
     val activities: List<Activity> = emptyList(),
-    /** Drafted day plans; each replaces that date's suggested plan. Items name this file's activities. */
+    /** Drafted day plans; visits upsert by id unless replacement is explicit. Items can reference existing activities. */
     val days: List<FileDay> = emptyList(),
     val validated: Validated? = null,
 )
 
 @Serializable
-data class FileDay(val date: String, val plan: List<PlanItem> = emptyList())
+data class FileDay(
+    val date: String,
+    val plan: List<PlanItem>,
+    val mode: String = "upsert",
+    val replaceSlot: String? = null,
+)
 
 @Serializable
 data class Validated(val by: String? = null, val hash: String? = null)
@@ -264,7 +270,7 @@ data class Activity(
     val origin: String? = null,
     val userEdited: List<String> = emptyList(),
     val userNote: String? = null,
-    /** The traveler's verdict: [USER_DONE] or [USER_WONT_DO]. */
+    /** The traveler's verdict: [USER_WONT_DO] applies to the idea. Completion belongs to a visit. */
     val userStatus: String? = null,
 ) {
     val isCustom get() = origin == ORIGIN_USER
@@ -274,7 +280,6 @@ data class Activity(
 /** Fields the app writes; an import never overwrites them and they are not the traveler's edits. */
 val APP_FIELDS = setOf("origin", "userEdited", "userNote", "userStatus")
 
-const val USER_DONE = "done"
 const val USER_WONT_DO = "wontdo"
 
 const val ORIGIN_USER = "user"
@@ -318,6 +323,7 @@ data class Commitment(
     val price: Price? = null,
     val notes: String? = null,
     val activityId: String? = null,
+    val visitId: String? = null,
     val origin: String? = null,
     val userEdited: List<String> = emptyList(),
 ) {
@@ -338,6 +344,7 @@ data class Day(
     val ownNote get() = note.takeIf { "note" in userEdited }
 }
 
+/** One independently editable visit. Its day supplies the date, its id survives moves. */
 @Serializable
 data class PlanItem(
     val activityId: String,
@@ -345,6 +352,9 @@ data class PlanItem(
     val time: String? = null,
     val status: String? = null,
     val note: String? = null,
+    val id: String,
+    val seriesId: String? = null,
+    val durationMinutes: Int? = null,
 )
 
 @Serializable

@@ -171,7 +171,7 @@ abstract class TravelerDatabase : RoomDatabase() {
 
     companion object {
         fun open(context: Context): TravelerDatabase =
-            Room.databaseBuilder(context, TravelerDatabase::class.java, "traveler.db").build()
+            Room.databaseBuilder(context, TravelerDatabase::class.java, "traveler-v2.db").build()
 
         fun inMemory(context: Context): TravelerDatabase =
             Room.inMemoryDatabaseBuilder(context, TravelerDatabase::class.java).allowMainThreadQueries().build()

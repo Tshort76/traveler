@@ -65,7 +65,7 @@ fun Trip.withNights(stayId: String, nights: Int, from: NightsFrom): StayLength? 
                 },
                 days = trip.days.map { d ->
                     if (d.date.toDate()?.let { it in range } != true) return@map d
-                    val kept = d.plan.filter { trip.activity(it.activityId)?.stayId == owner }
+                    val kept = d.plan.filter { trip.activity(it.activityId)?.stayId == owner || trip.reservation(it.id) != null }
                     unscheduled += d.plan.size - kept.size
                     val day = d.copy(stayId = owner)
                     if (kept.size == d.plan.size) day else day.copy(plan = kept, userEdited = (d.userEdited + "plan").distinct())
@@ -96,7 +96,7 @@ fun Trip.withNights(stayId: String, nights: Int, from: NightsFrom): StayLength? 
                 commitments = trip.commitments.map { c ->
                     val date = shifted(c.date)
                     if (date != c.date && c.isBooked) moved(c.title, c.date, date)
-                    c.copy(date = date)
+                    if (c.date.toDate()?.let { it in dropped } == true) c.copy(visitId = null, activityId = null) else c.copy(date = date)
                 },
                 days = trip.days.mapNotNull { d ->
                     if (d.date.toDate()?.let { it in dropped } == true) { unscheduled += d.plan.size; return@mapNotNull null }

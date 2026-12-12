@@ -8,7 +8,7 @@ import dev.tlong.traveler.model.Commitment
 import dev.tlong.traveler.model.Day
 import dev.tlong.traveler.model.Duration
 import dev.tlong.traveler.model.ItemStatus
-import dev.tlong.traveler.model.USER_DONE
+import java.util.UUID
 import dev.tlong.traveler.model.Link
 import dev.tlong.traveler.model.Lodging
 import dev.tlong.traveler.model.ORIGIN_USER
@@ -31,8 +31,8 @@ import kotlinx.serialization.json.jsonObject
  */
 object Edits {
 
-    /** A plan item's address within a day. Indexes are into [Day.plan]. */
-    data class ItemRef(val date: String, val index: Int)
+    /** A stale edit cannot accidentally target the next visit after a reorder. */
+    data class ItemRef(val date: String, val visitId: String)
 
     private fun Trip.updateDay(date: String, f: (Day) -> Day): Trip {
         val existing = day(date)
@@ -53,19 +53,59 @@ object Edits {
         trip.updateDay(date) { it.copy(kind = kind).marked("kind") }
 
     /** Appends to the end of [slot], or inserts at [positionInSlot] among that slot's items. */
-    fun place(trip: Trip, activityId: String, date: String, slot: Slot, time: String? = null, positionInSlot: Int? = null): Trip =
-        trip.updateDay(date) { day ->
-            day.withPlan(insertInSlot(day.plan, PlanItem(activityId = activityId, slot = slot.key, time = time), positionInSlot))
-        }
+    fun place(
+        trip: Trip, activityId: String, date: String, slot: Slot, time: String? = null, positionInSlot: Int? = null,
+        durationMinutes: Int? = null, seriesId: String? = null,
+    ): Trip = trip.updateDay(date) { day ->
+        val visit = PlanItem(activityId, slot.key, time, id = UUID.randomUUID().toString(), durationMinutes = durationMinutes, seriesId = seriesId)
+        day.withPlan(insertInSlot(day.plan, visit, positionInSlot))
+    }
 
-    fun remove(trip: Trip, ref: ItemRef): Trip =
-        trip.updateDay(ref.date) { day -> day.withPlan(day.plan.filterIndexed { i, _ -> i != ref.index }) }
+    /** Expand a finite selection once. Each repeat remains an ordinary, independent visit. */
+    fun schedule(
+        trip: Trip, activityId: String, dates: List<String>, slot: Slot, time: String?, durationMinutes: Int?,
+        from: ItemRef? = null, following: Boolean = false,
+    ): Trip {
+        if (trip.activity(activityId) == null || (durationMinutes != null && durationMinutes !in 1..1440)) return trip
+        val targets = dates.distinct()
+        if (targets.isEmpty() || targets.any { it !in trip.startDate..trip.endDate }) return trip
+        if (from != null) {
+            val original = trip.visit(from.visitId) ?: return trip
+            if (original.date != from.date || original.item.activityId != activityId || trip.reservation(from.visitId)?.isBooked == true) return trip
+            val moved = move(trip, from, targets.first(), slot, time)
+            val edited = updateItem(moved, ItemRef(targets.first(), from.visitId)) { it.copy(durationMinutes = durationMinutes) }
+            if (!following || original.item.seriesId == null || targets.first() != from.date) return edited
+            return trip.followingVisits(original).fold(edited) { t, v ->
+                val length = if (original.item.durationMinutes == durationMinutes) v.item.durationMinutes else durationMinutes
+                schedule(t, activityId, listOf(v.date), slot, time, length, ItemRef(v.date, v.item.id))
+            }
+        }
+        val series = if (targets.size > 1) UUID.randomUUID().toString() else null
+        return targets.fold(trip) { t, day -> place(t, activityId, day, slot, time, durationMinutes = durationMinutes, seriesId = series) }
+    }
+
+    fun remove(trip: Trip, ref: ItemRef): Trip {
+        if (trip.reservation(ref.visitId)?.isBooked == true || trip.day(ref.date)?.plan?.none { it.id == ref.visitId } != false) return trip
+        val removed = trip.updateDay(ref.date) { day -> day.withPlan(day.plan.filterNot { it.id == ref.visitId }) }
+        return removed.copy(commitments = removed.commitments.map {
+            if (it.visitId == ref.visitId) it.copy(visitId = null, activityId = null) else it
+        })
+    }
 
     fun move(trip: Trip, from: ItemRef, toDate: String, toSlot: Slot, time: String? = null, positionInSlot: Int? = null): Trip {
-        val item = trip.day(from.date)?.plan?.getOrNull(from.index) ?: return trip
+        if (trip.reservation(from.visitId)?.isBooked == true) return trip
+        val item = trip.day(from.date)?.plan?.find { it.id == from.visitId } ?: return trip
         val moved = item.copy(slot = toSlot.key, time = time)
-        val removed = remove(trip, from)
-        return removed.updateDay(toDate) { day -> day.withPlan(insertInSlot(day.plan, moved, positionInSlot)) }
+        val result = if (from.date == toDate && positionInSlot == null && item.slot == moved.slot) {
+            updateItem(trip, from) { moved }
+        } else {
+            trip.updateDay(from.date) { day -> day.withPlan(day.plan.filterNot { it.id == item.id }) }
+                .updateDay(toDate) { day -> day.withPlan(insertInSlot(day.plan, moved, positionInSlot)) }
+        }
+        val pending = trip.reservation(item.id) ?: return result
+        return updateBooking(result, pending.id) {
+            it.copy(date = toDate, start = time, end = it.end.takeIf { pending.start == time })
+        }
     }
 
     /** Replaces a day's plan wholesale — what a drag gesture produces when it lets go. */
@@ -76,16 +116,18 @@ object Edits {
         it.copy(status = if (status == ItemStatus.PROPOSED) null else status.key)
     }
 
-    fun setTime(trip: Trip, ref: ItemRef, time: String?): Trip = updateItem(trip, ref) { item ->
-        val slot = time?.toTime()?.let { slotForTime(it) }?.takeIf { Slot.of(item.slot) != Slot.ALLDAY }
-        item.copy(time = time, slot = slot?.key ?: item.slot)
+    fun setTime(trip: Trip, ref: ItemRef, time: String?): Trip {
+        val item = trip.visit(ref.visitId)?.item ?: return trip
+        val slot = time?.toTime()?.let(::slotForTime) ?: Slot.of(item.slot)
+        return move(trip, ref, ref.date, slot, time)
     }
 
-
-    private fun updateItem(trip: Trip, ref: ItemRef, f: (PlanItem) -> PlanItem): Trip =
-        trip.updateDay(ref.date) { day ->
-            day.withPlan(day.plan.mapIndexed { i, item -> if (i == ref.index) f(item) else item })
+    private fun updateItem(trip: Trip, ref: ItemRef, f: (PlanItem) -> PlanItem): Trip {
+        if (trip.day(ref.date)?.plan?.none { it.id == ref.visitId } != false) return trip
+        return trip.updateDay(ref.date) { day ->
+            day.withPlan(day.plan.map { item -> if (item.id == ref.visitId) f(item) else item })
         }
+    }
 
     /**
      * Slot order, and within a slot the fixed-time items first in time order, then the rest in
@@ -130,43 +172,50 @@ object Edits {
     }
 
 
-    /**
-     * The traveler's own booking. Linked to a suggestion, it also schedules that suggestion at
-     * the booked time on that day, taking it off any other day it was planned on.
-     */
+    /** An explicit visit always wins. A stand-alone booking may reuse one unambiguous visit on that date. */
+    private fun Trip.bookingVisit(activityId: String?, date: String, visitId: String?): String? {
+        if (activityId == null) return null
+        if (visitId != null) return visitId
+        return day(date)?.plan?.singleOrNull { it.activityId == activityId && reservation(it.id) == null }?.id
+            ?: UUID.randomUUID().toString()
+    }
+
     fun addBooking(
         trip: Trip, date: String, title: String, start: String?, end: String?, ref: String?, notes: String?, activityId: String?,
-        url: String? = null, price: Price? = null,
+        url: String? = null, price: Price? = null, visitId: String? = null,
     ): Pair<Trip, String> {
         val id = uniqueId(title, "booking", trip.commitments.map { it.id }.toSet())
+        val target = trip.bookingVisit(activityId, date, visitId)
+        if (target != null && (trip.reservation(target) != null || trip.visit(target)?.item?.let { it.activityId != activityId } == true)) {
+            return trip to id
+        }
         val c = Commitment(
             id = id, title = title.trim(), date = date, start = start, end = end, kind = "booking", booked = true,
             stayId = date.toDate()?.let { trip.stayFor(it)?.id }, ref = ref?.ifBlank { null }, notes = notes?.ifBlank { null },
-            activityId = activityId, origin = ORIGIN_USER, url = url?.ifBlank { null }, price = price,
+            activityId = activityId, visitId = target, origin = ORIGIN_USER, url = url?.ifBlank { null }, price = price,
         )
         return scheduleBooked(trip.copy(commitments = trip.commitments + c), c) to id
     }
 
-    /** Edits a booking; on an assistant's booking the changed fields are recorded in `userEdited`. */
     fun updateBooking(trip: Trip, id: String, f: (Commitment) -> Commitment): Trip {
         val old = trip.commitments.firstOrNull { it.id == id } ?: return trip
         var c = f(old)
+        if (c.activityId != old.activityId) c = c.copy(visitId = trip.bookingVisit(c.activityId, c.date, null))
+        if (c.date != old.date) c = c.copy(stayId = c.date.toDate()?.let { trip.stayFor(it)?.id })
         if (c.origin != ORIGIN_USER) {
             val before = TripJson.compact.encodeToJsonElement(Commitment.serializer(), old).jsonObject
             val after = TripJson.compact.encodeToJsonElement(Commitment.serializer(), c).jsonObject
             c = c.copy(userEdited = (c.userEdited + (before.keys + after.keys).filter { it !in APP_FIELDS && before[it] != after[it] }).distinct())
         }
         val updated = trip.copy(commitments = trip.commitments.map { if (it.id == id) c else it })
-        return if (c.activityId != null && (c.activityId != old.activityId || c.date != old.date || c.start != old.start)) scheduleBooked(updated, c) else updated
+        return if (c.visitId != old.visitId || c.date != old.date || c.start != old.start) scheduleBooked(updated, c) else updated
     }
 
-    /**
-     * After a merge: a booking the traveler made keeps its linked suggestion on the booked day,
-     * even when the traveler took the file's version of that day's plan.
-     */
-    fun keepBookingsScheduled(trip: Trip): Trip = trip.commitments
-        .filter { c -> c.origin == ORIGIN_USER && c.activityId != null && trip.activity(c.activityId) != null }
-        .fold(trip) { t, c -> if (t.day(c.date)?.plan?.any { it.activityId == c.activityId } == true) t else scheduleBooked(t, c) }
+    /** Reconcile visits after a merge without disturbing other occurrences of the same activity. */
+    fun keepBookingsScheduled(trip: Trip): Trip = trip.commitments.fold(trip) { t, c ->
+        val visit = c.visitId?.let(t::visit)
+        if (c.visitId == null || (visit?.date == c.date && visit.item.activityId == c.activityId)) t else scheduleBooked(t, c)
+    }
 
     fun deleteBooking(trip: Trip, id: String): Trip = trip.copy(commitments = trip.commitments.filter { it.id != id })
 
@@ -176,18 +225,24 @@ object Edits {
     fun deleteBookable(trip: Trip, b: Bookable): Trip = when (b.kind) {
         Bookable.Kind.BOOKING -> b.record?.let { deleteBooking(trip, it.id) } ?: trip
         Bookable.Kind.TRANSFER -> deleteTransfer(trip, b.id)
-        Bookable.Kind.ACTIVITY -> deleteActivity(b.record?.let { deleteBooking(trip, it.id) } ?: trip, b.id)
+        Bookable.Kind.ACTIVITY -> b.record?.let { deleteBooking(trip, it.id) } ?: trip
         Bookable.Kind.LODGING -> trip
     }
 
     private fun scheduleBooked(trip: Trip, c: Commitment): Trip {
         val activityId = c.activityId ?: return trip
-        val cleared = trip.days.fold(trip) { t, d ->
-            if (d.plan.none { it.activityId == activityId }) t
-            else t.updateDay(d.date) { day -> day.withPlan(day.plan.filter { it.activityId != activityId }) }
+        val visitId = c.visitId ?: return trip
+        val previous = trip.visit(visitId)
+        val slot = c.start?.toTime()?.let(::slotForTime)?.key ?: previous?.item?.slot ?: Slot.ALLDAY.key
+        val visit = previous?.item?.copy(activityId = activityId, slot = slot, time = c.start)
+            ?: PlanItem(activityId, slot, time = c.start, id = visitId)
+        val moved = if (previous == null || previous.date == c.date) trip else trip.updateDay(previous.date) { d ->
+            d.withPlan(d.plan.filterNot { it.id == visitId })
         }
-        val slot = c.start?.toTime()?.let { slotForTime(it) } ?: Slot.ALLDAY
-        return place(cleared, activityId, c.date, slot, c.start)
+        return moved.updateDay(c.date) { day ->
+            val plan = if (previous?.date == c.date) day.plan.map { if (it.id == visitId) visit else it } else day.plan + visit
+            day.withPlan(plan)
+        }
     }
 
     /**
@@ -218,25 +273,15 @@ object Edits {
     fun setUserNote(trip: Trip, id: String, note: String): Trip =
         trip.copy(activities = trip.activities.map { if (it.id == id) it.copy(userNote = note.ifBlank { null }) else it })
 
-    /** [status] is USER_DONE, USER_WONT_DO or null to clear it. */
+    /** [status] is USER_WONT_DO or null to clear it. */
     fun setUserStatus(trip: Trip, id: String, status: String?): Trip = setUserStatus(trip, setOf(id), status)
 
     fun setUserStatus(trip: Trip, ids: Set<String>, status: String?): Trip =
         trip.copy(activities = trip.activities.map { if (it.id in ids) it.copy(userStatus = status) else it })
 
-    /** Activities marked done by the traveler or done on a day's plan. */
-    fun doneIds(trip: Trip): Set<String> =
-        trip.days.flatMap { d -> d.plan.filter { ItemStatus.of(it.status) == ItemStatus.DONE }.map { it.activityId } }.toSet() +
-            trip.activities.filter { it.userStatus == USER_DONE }.map { it.id }
-
-    /** Marks [ids] done, or not done: clearing also returns their done plan items to planned, so nothing still reads done. */
-    fun setDone(trip: Trip, ids: Set<String>, done: Boolean): Trip {
-        if (done) return setUserStatus(trip, ids, USER_DONE)
-        val cleared = trip.copy(activities = trip.activities.map { if (it.id in ids && it.userStatus == USER_DONE) it.copy(userStatus = null) else it })
-        return cleared.days.filter { d -> d.plan.any { it.activityId in ids && ItemStatus.of(it.status) == ItemStatus.DONE } }.fold(cleared) { t, d ->
-            t.updateDay(d.date) { day -> day.withPlan(day.plan.map { if (it.activityId in ids && ItemStatus.of(it.status) == ItemStatus.DONE) it.copy(status = null) else it }) }
-        }
-    }
+    /** A repeated activity stays in the to-do filter while it has a pending visit. */
+    fun doneIds(trip: Trip): Set<String> = trip.days.flatMap { it.plan }.groupBy { it.activityId }
+        .filterValues { visits -> visits.any { it.status == "done" } && visits.none { ItemStatus.of(it.status) == ItemStatus.PROPOSED } }.keys
 
     /** Deletes the activity itself — every placement of it goes too. Distinct from returning it to the pool. */
     fun deleteActivity(trip: Trip, id: String): Trip = deleteActivities(trip, setOf(id))
@@ -244,7 +289,7 @@ object Edits {
     fun deleteActivities(trip: Trip, ids: Set<String>): Trip = trip.copy(
         activities = trip.activities.filterNot { it.id in ids },
         days = trip.days.map { d -> if (d.plan.any { it.activityId in ids }) d.withPlan(d.plan.filterNot { it.activityId in ids }) else d },
-        commitments = trip.commitments.map { if (it.activityId in ids) it.copy(activityId = null) else it },
+        commitments = trip.commitments.map { if (it.activityId in ids) it.copy(activityId = null, visitId = null) else it },
     )
 
 
@@ -276,11 +321,7 @@ object Edits {
     fun markNotBooked(trip: Trip, b: Bookable): Trip = when (b.kind) {
         Bookable.Kind.LODGING -> updateLodging(trip, b.id) { it.copy(status = if (it.name != null) "tentative" else null) }
         Bookable.Kind.TRANSFER -> updateTransfer(trip, b.id) { it.copy(booking = (it.booking ?: Booking()).copy(status = "needed")) }
-        Bookable.Kind.ACTIVITY, Bookable.Kind.BOOKING -> (b.record?.let { c -> updateBooking(trip, c.id) { it.copy(booked = false) } } ?: trip).let { t ->
-            if (b.kind == Bookable.Kind.ACTIVITY && t.activity(b.id)?.booking?.isBooked == true) {
-                updateActivity(t, b.id) { it.copy(booking = it.booking?.copy(status = "needed")) }
-            } else t
-        }
+        Bookable.Kind.ACTIVITY, Bookable.Kind.BOOKING -> b.record?.let { c -> updateBooking(trip, c.id) { it.copy(booked = false) } } ?: trip
     }.let { t -> t.copy(planning = t.planning.map { if (it.id == b.key) it.copy(status = "research") else it }) }
 
     private fun updateTransfer(trip: Trip, id: String, f: (Transfer) -> Transfer): Trip =
@@ -292,12 +333,28 @@ object Edits {
 }
 
 /** Where an activity is placed, for "already scheduled" badges. */
-data class Placement(val date: String, val index: Int, val item: PlanItem)
+data class Placement(val date: String, val item: PlanItem)
 
 fun Trip.placementsOf(activityId: String): List<Placement> = days.flatMap { d ->
-    d.plan.mapIndexedNotNull { i, item -> if (item.activityId == activityId) Placement(d.date, i, item) else null }
+    d.plan.mapNotNull { item -> if (item.activityId == activityId) Placement(d.date, item) else null }
 }
 
 fun Trip.scheduledIds(): Set<String> = days.flatMapTo(mutableSetOf()) { d -> d.plan.map { it.activityId } }
 
 fun Trip.activity(id: String): Activity? = activities.firstOrNull { it.id == id }
+
+
+fun Trip.visit(id: String): Placement? = days.firstNotNullOfOrNull { day ->
+    day.plan.firstOrNull { it.id == id }?.let { Placement(day.date, it) }
+}
+
+fun Trip.reservation(visitId: String): Commitment? = commitments.firstOrNull { it.visitId == visitId }
+
+/** Series edits never overwrite reservations, earlier dates or a finished visit. */
+fun Trip.followingVisits(source: Placement): List<Placement> {
+    val series = source.item.seriesId ?: return emptyList()
+    return placementsOf(source.item.activityId).filter {
+        it.item.seriesId == series && it.date > source.date &&
+            ItemStatus.of(it.item.status) == ItemStatus.PROPOSED && reservation(it.item.id)?.isBooked != true
+    }
+}

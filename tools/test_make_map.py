@@ -41,8 +41,14 @@ class OverviewTest(unittest.TestCase):
 class StayLayerTest(unittest.TestCase):
     def test_a_skipped_item_is_not_a_plan(self):
         days = mm.planned_days({"days": [{"date": "2027-10-19", "plan": [
-            {"activityId": "a", "slot": "afternoon", "time": "14:30"}, {"activityId": "b", "status": "skipped"}]}]})
+            {"id": "one", "activityId": "a", "slot": "afternoon", "time": "14:30"}, {"id": "two", "activityId": "b", "status": "skipped"}]}]})
         self.assertEqual({"a": ["Tue 19 Oct afternoon 14:30"]}, days)
+
+    def test_booked_time_only_overrides_the_matching_visit(self):
+        days = mm.planned_days({"days": [{"date": "2027-10-19", "plan": [
+            {"id": "one", "activityId": "a", "time": "14:30"}, {"id": "two", "activityId": "a", "time": "16:00"}]}],
+            "commitments": [{"visitId": "one", "start": "15:00"}]})
+        self.assertEqual({"a": ["Tue 19 Oct 15:00", "Tue 19 Oct 16:00"]}, days)
 
     def test_every_mapped_activity_is_in_exactly_one_layer_and_the_smallest_stays_merge_past_the_limit(self):
         for trip in (DEMO, LONG):

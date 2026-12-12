@@ -36,8 +36,8 @@ class BookingsTest {
     @Test
     fun `lodging, ticketed transfers, suggestions needing a booking and bookings are listed once each`() {
         assertEquals(
-            listOf("lodging:bsas-1", "activity:don-julio", "lodging:iguazu", "transfer:fly-bsas-iguazu", "activity:garganta-del-diablo",
-                "activity:gran-aventura", "lodging:bsas-2", "transfer:fly-iguazu-bsas", "commitment:flight-home"),
+            listOf("lodging:bsas-1", "visit:v-don-julio", "lodging:iguazu", "transfer:fly-bsas-iguazu", "visit:v-garganta-del-diablo",
+                "visit:v-gran-aventura", "lodging:bsas-2", "transfer:fly-iguazu-bsas", "commitment:flight-home"),
             items.map { it.key },
         )
     }
@@ -49,16 +49,22 @@ class BookingsTest {
         assertTrue(a.booking!!.isOnSite)
         assertEquals(trip.activity("garganta-del-diablo")!!.booking!!.price, a.booking!!.price)
         assertTrue("booking" in a.userEdited)
-        assertFalse(door.bookables().any { it.key == "activity:garganta-del-diablo" })
-        assertTrue(Edits.setNeedsReservation(door, "garganta-del-diablo", needed = true).bookables().any { it.key == "activity:garganta-del-diablo" })
+        assertFalse(door.bookables().any { it.key == "visit:v-garganta-del-diablo" })
+        assertTrue(Edits.setNeedsReservation(door, "garganta-del-diablo", needed = true).bookables().any { it.key == "visit:v-garganta-del-diablo" })
     }
 
     @Test
-    fun `deleting a booked activity, a transfer or a booking takes it off Bookings, and lodging stays`() {
+    fun `deleting a reservation keeps its visit and the requirement to book`() {
         for ((key, gone) in listOf(
-            "activity:gran-aventura" to true, "transfer:fly-bsas-iguazu" to true, "commitment:flight-home" to true, "lodging:iguazu" to false,
+            "visit:v-gran-aventura" to false, "transfer:fly-bsas-iguazu" to true, "commitment:flight-home" to true, "lodging:iguazu" to false,
         )) {
-            val after = Edits.deleteBookable(trip, item(key)).bookables().map { it.key }
+            val edited = Edits.deleteBookable(trip, item(key))
+            if (key == "visit:v-gran-aventura") {
+                assertEquals(trip.days, edited.days)
+                assertFalse(edited.bookables().single { it.key == key }.booked)
+                assertEquals(null, edited.reservation("v-gran-aventura"))
+            }
+            val after = edited.bookables().map { it.key }
             assertEquals(key, gone, key !in after)
             assertEquals(key, if (gone) items.size - 1 else items.size, after.size)
         }
@@ -71,14 +77,14 @@ class BookingsTest {
         val types = bus.bookables().associate { it.key to it.type }
         for ((key, type) in listOf(
             "lodging:iguazu" to Bookable.Type.LODGING, "transfer:fly-bsas-iguazu" to Bookable.Type.FLIGHT, "commitment:flight-home" to Bookable.Type.FLIGHT,
-            "transfer:bus-1" to Bookable.Type.GROUND, "commitment:car" to Bookable.Type.GROUND, "activity:gran-aventura" to Bookable.Type.EVENT,
+            "transfer:bus-1" to Bookable.Type.GROUND, "commitment:car" to Bookable.Type.GROUND, "visit:v-gran-aventura" to Bookable.Type.EVENT,
         )) assertEquals(key, type, types[key])
     }
 
     @Test
     fun `a suggestion booked through a commitment is one booked item carrying the booking's time and price`() {
         val paid = trip.copy(commitments = trip.commitments.map { if (it.id == "boat-gran-aventura") it.copy(price = Price(95.0, currency = "USD")) else it })
-        val boat = paid.bookables().single { it.key == "activity:gran-aventura" }
+        val boat = paid.bookables().single { it.key == "visit:v-gran-aventura" }
         assertEquals(95.0, boat.price?.amount)
         assertTrue(boat.booked)
         assertEquals("2026-11-08" to "14:00", boat.date to boat.time)
@@ -98,7 +104,7 @@ class BookingsTest {
 
     @Test
     fun `an activity needing a booking is unplanned until it is on a day`() {
-        assertFalse(item("activity:don-julio").unplanned)
+        assertFalse(item("visit:v-don-julio").unplanned)
         val dropped = trip.copy(days = trip.days.map { d -> d.copy(plan = d.plan.filterNot { it.activityId == "don-julio" }) })
         val julio = dropped.bookables().single { it.key == "activity:don-julio" }
         assertTrue(julio.unplanned)
@@ -142,23 +148,23 @@ class BookingsTest {
     @Test
     fun `an activity's book-by date moves with its planned day`() {
         val at = trip.placementsOf("garganta-del-diablo").first()
-        assertEquals(at.date.toDate()!!.minusDays(1), item("activity:garganta-del-diablo").bookBy)
+        assertEquals(at.date.toDate()!!.minusDays(1), item("visit:v-garganta-del-diablo").bookBy)
         val later = at.date.toDate()!!.plusDays(2).toString()
-        val moved = Edits.move(trip, Edits.ItemRef(at.date, at.index), later, Slot.MORNING)
-        assertEquals(later.toDate()!!.minusDays(1), moved.bookables().single { it.key == "activity:garganta-del-diablo" }.bookBy)
+        val moved = Edits.move(trip, Edits.ItemRef(at.date, at.item.id), later, Slot.MORNING)
+        assertEquals(later.toDate()!!.minusDays(1), moved.bookables().single { it.key == "visit:v-garganta-del-diablo" }.bookBy)
     }
 
     @Test
     fun `due to book is what falls within a week of its book-by date, but not booked or only skipped`() {
         val week = setOf("lodging:bsas-1", "lodging:iguazu", "transfer:fly-bsas-iguazu", "lodging:bsas-2", "transfer:fly-iguazu-bsas")
         assertEquals(week, trip.dueToBook(LocalDate.parse("2026-10-22")).map { it.key }.toSet())
-        assertEquals(week + "activity:don-julio", trip.dueToBook(LocalDate.parse("2026-10-23")).map { it.key }.toSet())
+        assertEquals(week + "visit:v-don-julio", trip.dueToBook(LocalDate.parse("2026-10-23")).map { it.key }.toSet())
         val booked = trip.copy(stays = trip.stays.map { if (it.id == "iguazu") it.copy(lodging = it.lodging?.copy(status = "booked")) else it })
         assertFalse("lodging:iguazu" in booked.dueToBook(LocalDate.parse("2026-10-22")).map { it.key })
         val dayBefore = trip.placementsOf("garganta-del-diablo").first().date.toDate()!!.minusDays(1)
-        assertTrue("activity:garganta-del-diablo" in trip.dueToBook(dayBefore).map { it.key })
+        assertTrue("visit:v-garganta-del-diablo" in trip.dueToBook(dayBefore).map { it.key })
         val skipped = trip.copy(days = trip.days.map { d -> d.copy(plan = d.plan.map { if (it.activityId == "garganta-del-diablo") it.copy(status = "skipped") else it }) })
-        assertFalse("activity:garganta-del-diablo" in skipped.dueToBook(dayBefore).map { it.key })
+        assertFalse("visit:v-garganta-del-diablo" in skipped.dueToBook(dayBefore).map { it.key })
     }
 
     @Test
@@ -193,8 +199,8 @@ class BookingsTest {
 
     @Test
     fun `unbooking a booked suggestion unbooks its booking record`() {
-        val t = Edits.markNotBooked(trip, item("activity:gran-aventura"))
-        assertFalse(t.bookables().single { it.key == "activity:gran-aventura" }.booked)
+        val t = Edits.markNotBooked(trip, item("visit:v-gran-aventura"))
+        assertFalse(t.bookables().single { it.key == "visit:v-gran-aventura" }.booked)
         assertFalse(t.commitments.single { it.id == "boat-gran-aventura" }.isBooked)
     }
 
@@ -222,7 +228,7 @@ class BookingsTest {
             .bookables().single { it.key == "commitment:flight-home" }
         assertEquals(
             listOf("2026-10-15", "2026-10-17", "2026-10-30", "2026-10-16"),
-            listOf(item("lodging:bsas-1").bookBy, b.bookBy, item("activity:don-julio").bookBy, home.bookBy).map { it.toString() },
+            listOf(item("lodging:bsas-1").bookBy, b.bookBy, item("visit:v-don-julio").bookBy, home.bookBy).map { it.toString() },
         )
     }
 
@@ -230,7 +236,7 @@ class BookingsTest {
     fun `a suggestion's own booking advice wins, and without it the plan's booking note is used`() {
         fun how(own: String?) = trip.copy(activities = trip.activities.map {
             if (it.id == "gran-aventura") it.copy(booking = it.booking?.copy(how = own)) else it
-        }).bookables().single { it.key == "activity:gran-aventura" }.how
+        }).bookables().single { it.key == "visit:v-gran-aventura" }.how
         assertEquals("Booked — see the commitment for the time.", how(null))
         assertEquals("Reserve at the stand", how("Reserve at the stand"))
     }
@@ -248,7 +254,7 @@ class BookingsTest {
         val nights = t.stay("iguazu")!!.nights
         assertEquals(listOf(65.0 * nights, 80.0 * nights), listOf(lodging.price?.amount, lodging.price?.max))
         assertEquals(nightly, lodging.rate)
-        assertEquals(60.0, t.bookables().single { it.key == "activity:garganta-del-diablo" }.price?.amount)
+        assertEquals(60.0, t.bookables().single { it.key == "visit:v-garganta-del-diablo" }.price?.amount)
         assertEquals("$65–80/night", nightly.rateLabel())
     }
 
@@ -272,7 +278,7 @@ class BookingsTest {
         assertEquals(DayLoad(booked = 1, planned = 4), loads["2026-11-08"])
         assertEquals(DayLoad(booked = 0, planned = 2), loads["2026-11-06"])
         assertEquals(DayLoad(booked = 1, planned = 2), loads["2026-11-15"]) // the market, and the flight home booked on its own
-        val skipped = Edits.setStatus(trip, Edits.ItemRef("2026-11-06", 0), dev.tlong.traveler.model.ItemStatus.SKIPPED)
+        val skipped = Edits.setStatus(trip, Edits.ItemRef("2026-11-06", trip.day("2026-11-06")!!.plan.first().id), dev.tlong.traveler.model.ItemStatus.SKIPPED)
         assertEquals(DayLoad(booked = 0, planned = 1), skipped.dayLoads()["2026-11-06"])
     }
 }

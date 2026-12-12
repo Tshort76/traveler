@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
@@ -20,8 +21,8 @@ import kotlinx.serialization.json.jsonPrimitive
  *  - only the traveler changed it    → keep the traveler's value
  *  - both changed it, differently    → a conflict: the traveler chooses; "keep mine" is the default
  *
- * A day's plan is compared as one value, because a merged plan made of both sides' items would be
- * a plan neither side wrote. Items the file drops become removal decisions: untouched suggestions
+ * Visits are compared across all days by id. A move changes the date field of that visit.
+ * Items the file drops become removal decisions: untouched suggestions
  * default to "remove", anything the traveler scheduled or edited defaults to "keep". The traveler's
  * own entries (not in BASE) are never touched.
  */
@@ -64,14 +65,14 @@ object Merge {
         val restore: Set<String> = emptySet(),
     )
 
-    private val tripLists = listOf("stays", "transfers", "activities", "commitments", "days", "planning")
+    private val tripLists = listOf("stays", "transfers", "activities", "commitments", "days", "visits", "planning")
     private val ignoredTripFields = setOf("exportedFrom", "revision", "generatedAt", "generatedBy", "format", "formatVersion", "validated")
 
     private fun categoryOf(kind: String, field: String): Category = when (kind) {
         "stays" -> when (field) { "arrive", "depart" -> Category.DATES; "lodging" -> Category.BOOKINGS; else -> Category.STAYS }
         "transfers", "commitments", "planning" -> Category.BOOKINGS
         "activities" -> if (field == "booking") Category.BOOKINGS else Category.ACTIVITIES
-        "days" -> Category.PLANS
+        "days", "visits" -> Category.PLANS
         else -> if (field == "startDate" || field == "endDate") Category.DATES else Category.TRIP
     }
 
@@ -88,6 +89,7 @@ object Merge {
         if (o == null) return "?"
         fun s(k: String) = (o[k] as? JsonPrimitive)?.content
         return when (kind) {
+            "visits" -> listOfNotNull(s("activityId")?.let { trip.activity(it)?.name ?: it }, s("date")?.toDate()?.label()).joinToString(" · ")
             "days" -> s("date")?.toDate()?.label() ?: s("date") ?: "?"
             "stays" -> s("name") ?: s("id") ?: "?"
             "transfers" -> listOfNotNull(trip.stay(s("from"))?.name ?: s("from"), trip.stay(s("to"))?.name ?: s("to")).joinToString(" → ")
@@ -95,6 +97,31 @@ object Merge {
             "activities" -> s("name") ?: s("id") ?: "?"
             else -> trip.title
         }
+    }
+
+    /** A merge-only projection. Date is an ordinary field so a move and a note edit commute. */
+    private fun flatten(trip: Trip): JsonObject {
+        val root = TripJson.toElement(trip.normalized())
+        val visits = mutableListOf<JsonObject>()
+        val days = (root["days"] as? JsonArray).orEmpty().map { day ->
+            val fields = day.jsonObject
+            for (visit in (fields["plan"] as? JsonArray).orEmpty()) {
+                visits += JsonObject(visit.jsonObject + ("date" to fields.getValue("date")))
+            }
+            JsonObject(fields - "plan")
+        }
+        return JsonObject(root + mapOf("days" to JsonArray(days), "visits" to JsonArray(visits)))
+    }
+
+    private fun regroup(merged: Map<String, JsonElement>): Trip {
+        val visits = (merged.getValue("visits") as JsonArray).groupBy { it.jsonObject.getValue("date") }
+        val days = (merged.getValue("days") as JsonArray).associateBy { it.jsonObject.getValue("date") }
+        val restored = (days.keys + visits.keys).map { date ->
+            val day = days[date]?.jsonObject ?: mapOf("date" to date)
+            val plan = visits[date].orEmpty().map { JsonObject(it.jsonObject - "date") }
+            JsonObject(day + ("plan" to JsonArray(plan)))
+        }
+        return TripJson.fromElement(JsonObject(merged - "visits" + ("days" to JsonArray(restored))))
     }
 
     private fun canonical(trip: Trip): JsonObject {
@@ -113,14 +140,15 @@ object Merge {
     }
 
     fun plan(base: Trip, local: Trip, incoming: Trip): Plan {
-        val b = TripJson.toElement(base.normalized())
-        val l = TripJson.toElement(local.normalized())
-        val i = TripJson.toElement(incoming.normalized())
+        val b = flatten(base)
+        val l = flatten(local)
+        val i = flatten(incoming)
         val changes = mutableListOf<Change>()
         val conflicts = mutableListOf<Conflict>()
         val removals = mutableListOf<Removal>()
         val restorables = mutableListOf<Restorable>()
         val scheduled = local.scheduledIds()
+        val protectedVisits = local.commitments.mapNotNull { it.visitId }.toSet()
         val names = (local.activities + incoming.activities).associate { it.id to it.name }
 
         mergeFields("trip", "trip", local.title, stripLists(b), stripLists(l), stripLists(i), null, changes, conflicts, names)
@@ -144,7 +172,12 @@ object Merge {
                     bo != null && lo != null && io == null -> {
                         if (kind == "days" && isEmptyDay(lo)) continue
                         val touched = stripApp(lo) != stripApp(bo)
-                        val used = kind == "activities" && key in scheduled
+                        val used = when (kind) {
+                            "activities" -> key in scheduled
+                            "visits" -> key in protectedVisits || lo["status"] == JsonPrimitive("done")
+                            "commitments" -> lo["booked"] == JsonPrimitive(true)
+                            else -> false
+                        }
                         val reason = when {
                             used && touched -> "You scheduled and edited it."
                             used -> "It is in your plan."
@@ -158,14 +191,26 @@ object Merge {
                 }
             }
         }
+        // Two independently created reservations can claim one visit even though their own ids differ.
+        val mine = local.commitments.filter { it.visitId != null }.associateBy { it.visitId }
+        val existing = base.commitments.map { it.id }.toSet()
+        for (theirs in incoming.commitments) {
+            val ours = mine[theirs.visitId] ?: continue
+            if (ours.id == theirs.id || ours.id in existing || theirs.id in existing) continue
+            conflicts += Conflict(
+                "reservation:${ours.visitId}", Category.BOOKINGS, ours.title, "reservation",
+                listOfNotNull(ours.date, ours.start, ours.ref, ours.title).joinToString(" · "),
+                listOfNotNull(theirs.date, theirs.start, theirs.ref, theirs.title).joinToString(" · "),
+            )
+        }
         return Plan(base, local, incoming, freshness(base, incoming), changes, conflicts, removals, restorables)
     }
 
     /** Applies [d] to [p] and returns the merged trip; the caller stores [Plan.incoming] as the new base. */
     fun apply(p: Plan, d: Decisions = p.defaults): Trip {
-        val b = TripJson.toElement(p.base.normalized())
-        val l = TripJson.toElement(p.local.normalized())
-        val i = TripJson.toElement(p.incoming.normalized())
+        val b = flatten(p.base)
+        val l = flatten(p.local)
+        val i = flatten(p.incoming)
         val out = LinkedHashMap<String, JsonElement>()
         // Trip scalars: incoming metadata (revision, generatedAt…) always wins; it describes the file.
         val tripFields = mergeFields("trip", "trip", "", stripLists(b), stripLists(l), stripLists(i), d.takeTheirs, null, null)
@@ -194,7 +239,15 @@ object Merge {
             }
             out[kind] = JsonArray(if (kind == "days") result.sortedBy { keyOf(kind, it) } else result)
         }
-        return Edits.keepBookingsScheduled(repair(TripJson.fromElement(JsonObject(out)))).normalized()
+        val mine = p.local.commitments.map { it.id }.toSet()
+        val merged = regroup(out)
+        val reservations = merged.commitments.filter { it.visitId != null }.groupBy { it.visitId }
+        val selected = reservations.mapValues { (visitId, choices) ->
+            if ("reservation:$visitId" in d.takeTheirs) choices.firstOrNull { it.id !in mine } ?: choices.first()
+            else choices.firstOrNull { it.id in mine } ?: choices.first()
+        }
+        val kept = merged.commitments.filter { it.visitId == null || it == selected[it.visitId] }
+        return Edits.keepBookingsScheduled(repair(merged.copy(commitments = kept))).normalized()
     }
 
     /** Field-by-field three-way merge of one item. Records changes/conflicts when given lists. */
@@ -266,7 +319,7 @@ object Merge {
             }
             kind == "stays" && ("arrive" in fields || "depart" in fields) ->
                 "$name: now ${s(i, "arrive")} to ${s(i, "depart")} (was ${s(b, "arrive")} to ${s(b, "depart")})"
-            kind == "days" -> "$name: " + fields.joinToString(" and ") { if (it == "plan") "suggested activities changed" else "${fieldLabel(kind, it)} changed" }
+            kind == "days" -> "$name: " + fields.joinToString(" and ") { "${fieldLabel(kind, it)} changed" }
             kind == "trip" -> fields.joinToString(", ") { "${fieldLabel(kind, it)} changed" }.replaceFirstChar { it.uppercase() }
             else -> "$name: ${fields.joinToString(", ") { fieldLabel(kind, it) }} updated"
         }
@@ -312,8 +365,9 @@ object Merge {
 
     /** Drops references the merge left dangling: plan items for removed activities, links to removed stays. */
     private fun repair(t: Trip): Trip {
-        val activityIds = t.activities.map { it.id }.toSet()
         val stayIds = t.stays.map { it.id }.toSet()
+        val activities = t.activities.filter { it.stayId in stayIds || it.isCustom }
+        val activityIds = activities.map { it.id }.toSet()
         return t.copy(
             days = t.days.map { d ->
                 d.copy(
@@ -322,17 +376,21 @@ object Merge {
                 )
             },
             commitments = t.commitments.map { c ->
-                c.copy(activityId = c.activityId?.takeIf { it in activityIds }, stayId = c.stayId?.takeIf { it in stayIds })
+                val linked = c.activityId in activityIds && c.visitId != null
+                c.copy(
+                    activityId = c.activityId.takeIf { linked }, visitId = c.visitId.takeIf { linked },
+                    stayId = c.stayId?.takeIf { it in stayIds },
+                )
             },
-            activities = t.activities.filter { it.stayId in stayIds || it.isCustom },
+            activities = activities,
             transfers = t.transfers.filter { it.from in stayIds && it.to in stayIds },
         )
     }
 
     /** How many items differ between the last import and the current plan — "N changes since import". */
     fun localChangeCount(base: Trip, local: Trip): Int {
-        val b = TripJson.toElement(base.normalized())
-        val l = TripJson.toElement(local.normalized())
+        val b = flatten(base)
+        val l = flatten(local)
         var n = if (stripLists(b).filterKeys { it !in ignoredTripFields } != stripLists(l).filterKeys { it !in ignoredTripFields }) 1 else 0
         for (kind in tripLists) {
             val bi = items(b, kind)
@@ -341,6 +399,8 @@ object Merge {
                 val bo = bi[key]
                 val lo = li[key]
                 if (bo == null && lo != null && kind == "days" && isEmptyDay(lo)) continue
+                // The day records plan provenance. Already counted the edits as individual visits.
+                if (kind == "days" && bo != null && lo != null && stripApp(bo) == stripApp(lo)) continue
                 if (bo != lo) n++
             }
         }

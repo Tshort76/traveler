@@ -133,20 +133,98 @@ class ActivitiesFile(unittest.TestCase):
         self.assertIn("stars: must be one of 1, 2, 3", errors)
         self.assertNotIn("unknown stay", errors)
 
-    def test_a_day_plans_only_the_files_own_activities(self):
-        self.assertEqual(v.validate(self.doc)[1]["days"], 2)
-        self.doc["days"][0]["plan"][0]["activityId"] = "not-in-the-file"
-        rep, _ = v.validate(self.doc)
-        self.assertIn("unknown activity 'not-in-the-file'", " ".join(rep.errors))
+    def test_visits_can_reference_existing_activities_in_a_days_only_patch(self):
+        del self.doc["activities"]
+        day = self.doc["days"][0]
+        del day["mode"]
+        day["plan"][0]["activityId"] = "already-in-trip"
+        rep, summary = v.validate(self.doc)
+        self.assertEqual([], rep.errors)
+        self.assertEqual(2, summary["days"])
+
+    def test_scoped_replacement_requires_replace_mode_and_matching_slots(self):
+        day = self.doc["days"][0]
+        day["replaceSlot"] = day["plan"][0]["slot"]
+        self.assertEqual([], v.validate(self.doc)[0].errors)
+        day["mode"] = "upsert"
+        self.assertIn("requires replace mode", " ".join(v.validate(self.doc)[0].errors))
+        day["mode"] = "replace"
+        day["plan"][0]["slot"] = "morning" if day["replaceSlot"] != "morning" else "evening"
+        self.assertIn("must match replaceSlot", " ".join(v.validate(self.doc)[0].errors))
 
     def test_an_empty_file_fails(self):
-        self.doc["activities"] = []
-        rep, _ = v.validate(self.doc)
-        self.assertIn("needs at least 1", " ".join(rep.errors))
+        self.doc.update(activities=[], days=[])
+        self.assertIn("at least one activity or day", " ".join(v.validate(self.doc)[0].errors))
+
+    def test_old_activities_file_is_rejected(self):
+        self.doc["formatVersion"] = 1
+        self.assertIn("formatVersion", " ".join(v.validate(self.doc)[0].errors))
+
+
+class Visits(unittest.TestCase):
+    def setUp(self):
+        self.trip = json.loads((ROOT / "schema/examples/demo.trip.json").read_text())
+        self.booking = next(c for c in self.trip["commitments"] if c.get("activityId") == "don-julio")
+        self.activity = next(a for a in self.trip["activities"] if a["id"] == "don-julio")
+        self.visit = next(p for d in self.trip["days"] for p in d.get("plan", []) if p["id"] == self.booking["visitId"])
+
+    def errors(self):
+        return " ".join(v.validate(self.trip)[0].errors)
+
+    def test_link_must_point_to_the_right_activity_on_the_right_day(self):
+        for k, invalid in [("activityId", "avenida-alvear"), ("date", "2027-10-19")]:
+            with self.subTest(k):
+                before = self.booking[k]
+                self.booking[k] = invalid
+                self.assertIn("different date or activity", self.errors())
+                self.booking[k] = before
+        for k in ("visitId", "activityId"):
+            before = self.booking.pop(k)
+            self.assertIn("must appear together", self.errors())
+            self.booking[k] = before
+
+    def test_one_reservation_per_visit_and_commitment_time_is_authoritative(self):
+        self.booking["start"] = "21:30"
+        self.assertEqual("", self.errors())
+        self.trip["commitments"].append(dict(self.booking, id="another-dinner"))
+        self.assertIn("already links", self.errors())
+
+    def test_only_booked_occurrence_exempt_from_booking_advice(self):
+        self.activity["booking"] = {"status": "needed"}
+        rep = v.Report()
+        v.check_complete(self.trip, rep)
+        self.assertEqual([], rep.errors)
+        self.trip["days"][1]["plan"].append(dict(self.visit, id="lunch", slot="afternoon", time="13:00"))
+        self.assertEqual("", self.errors())
+        v.check_complete(self.trip, rep)
+        self.assertIn("don-julio.booking: needs price and bookDaysBefore", " ".join(rep.errors))
+
+    def test_booking_and_completion_do_not_live_on_the_activity(self):
+        self.activity.update(booking={"status": "booked", "ref": "123"}, userStatus="done")
+        errors = self.errors()
+        for field in ["booking.status", "booking.ref", "userStatus"]:
+            self.assertIn(field, errors)
+
+    def test_visit_requires_nonblank_ids_and_a_valid_duration(self):
+        for field, value in [("id", " "), ("seriesId", ""), ("durationMinutes", 0), ("durationMinutes", 2.5)]:
+            with self.subTest(field=field):
+                old = self.visit.get(field)
+                self.visit[field] = value
+                self.assertIn(f".{field}", self.errors())
+                if old is None:
+                    del self.visit[field]
+                else:
+                    self.visit[field] = old
+        del self.visit["id"]
+        self.assertIn("missing required field 'id'", self.errors())
 
 
 class InvalidFilesAreRejected(unittest.TestCase):
     REASONS = {
+        "old-version": "formatVersion",
+        "bad-duration": "durationMinutes",
+        "duplicate-visit": "duplicate visit id",
+        "unknown-visit": "unknown visit",
         "negative-book-days": "bookDaysBefore",
         "wrong-format": 'must be "traveler-trip"',
         "missing-stays": "stays",
