@@ -319,17 +319,21 @@ fun modeEmoji(mode: String?) = when (mode) {
     else -> "➜"
 }
 
+internal fun ratingMark(stars: Int?, wontDo: Boolean): String? =
+    if (wontDo) "👎" else when (stars) { 3 -> "✨"; 2 -> "⭐"; else -> null }
+
 /**
  * "Name · ✨ 🎟️": ✨ a standout, ⭐ one the traveler will likely enjoy, 👎 one they won't do (in the
  * stars' place), 🎟️ needs a ticket or reservation, ✓ booked, ✅ done.
  */
-fun marked(name: String, stars: Int?, ticket: Boolean, booked: Boolean, wontDo: Boolean = false, done: Boolean = false): String {
-    val rating = if (wontDo) "👎" else when (stars) { 3 -> "✨"; 2 -> "⭐"; else -> null }
+fun marked(name: String, stars: Int?, ticket: Boolean, booked: Boolean, wontDo: Boolean = false, done: Boolean = false, showRating: Boolean = true): String {
+    val rating = if (showRating) ratingMark(stars, wontDo) else null
     val marks = listOfNotNull(rating, when { done -> "✅"; booked -> "✓"; else -> "🎟️".takeIf { ticket && !wontDo } })
     return if (marks.isEmpty()) name else "$name · ${marks.joinToString(" ")}"
 }
 
-fun Activity.marked(booked: Boolean, done: Boolean = false) = marked(name, stars, booking != null && !booking.isOnSite, booked, isWontDo, done)
+fun Activity.marked(booked: Boolean, done: Boolean = false, showRating: Boolean = true) =
+    marked(name, stars, booking != null && !booking.isOnSite, booked, isWontDo, done, showRating)
 
 /** Green for a booked item's name, otherwise [otherwise]. */
 @Composable

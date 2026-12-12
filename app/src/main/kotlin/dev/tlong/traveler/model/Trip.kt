@@ -218,7 +218,7 @@ private val modeWords = listOf(
     "hike" to Regex("\\b(hike|hiking|trek|walk|descend|ascend)\\b"),
 )
 
-private fun modeIn(text: String?): String? {
+internal fun modeIn(text: String?): String? {
     val t = text?.lowercase() ?: return null
     return modeWords.mapNotNull { (mode, re) -> re.find(t)?.let { it.range.first to mode } }.minByOrNull { it.first }?.second
 }

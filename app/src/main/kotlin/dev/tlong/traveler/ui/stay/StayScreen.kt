@@ -38,8 +38,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import dev.tlong.traveler.ui.common.ratingMark
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -94,6 +99,7 @@ import dev.tlong.traveler.ui.common.modeLabel
 import dev.tlong.traveler.model.Activity
 import dev.tlong.traveler.model.DayKind
 import dev.tlong.traveler.model.ItemStatus
+import dev.tlong.traveler.model.modeIn
 import androidx.compose.ui.graphics.Color
 import dev.tlong.traveler.model.Slot
 import dev.tlong.traveler.model.Stay
@@ -107,7 +113,6 @@ import dev.tlong.traveler.ui.activity.rememberOverlays
 import dev.tlong.traveler.ui.common.byRecommendation
 import dev.tlong.traveler.ui.common.marked
 import dev.tlong.traveler.ui.common.bookedColor
-import dev.tlong.traveler.ui.common.Pill
 import dev.tlong.traveler.ui.common.SaveIndicator
 import dev.tlong.traveler.ui.common.offerUndo
 import dev.tlong.traveler.ui.common.SectionTitle
@@ -218,67 +223,137 @@ private fun ItineraryTab(trip: Trip, stay: Stay, work: WorkPlan, onDay: (String)
     val past = if (today in dates) dates.filter { it < today } else emptyList()
     var showPast by rememberSaveable(stay.id) { mutableStateOf(false) }
     val groups = weeks(dates)
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (past.isNotEmpty()) item("past") { EarlierRow(past.size, "day", showPast) { showPast = !showPast } }
+    LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
+        if (past.isNotEmpty()) item("past") {
+            Box(Modifier.padding(horizontal = 16.dp)) {
+                EarlierRow(past.size, "day", showPast) { showPast = !showPast }
+            }
+        }
         groups.forEachIndexed { w, week ->
             val shown = if (showPast) week else week.filter { it !in past }
             if (shown.isEmpty()) return@forEachIndexed
             if (groups.size > 1) item("w$w") {
-                SectionTitle("Week ${w + 1} · ${week.first().shortLabel()} – ${week.last().shortLabel()}", Modifier.padding(top = 8.dp))
+                SectionTitle("Week ${w + 1} · ${week.first().shortLabel()} – ${week.last().shortLabel()}", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
-            items(shown, key = { it.toString() }) { d -> DayCard(trip, stay, work, d, d == today, leaving = d == leaving, onClick = { onDay(d.toString()) }, onActivity = onActivity) }
+            items(shown, key = { it.toString() }) { d -> ItineraryDay(trip, stay, work, d, d == today, leaving = d == leaving, onClick = { onDay(d.toString()) }, onActivity = onActivity) }
         }
     }
 }
 
 @Composable
-private fun DayCard(trip: Trip, stay: Stay, workPlan: WorkPlan, date: LocalDate, isToday: Boolean, leaving: Boolean, onClick: () -> Unit, onActivity: (String) -> Unit) {
+private fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, date: LocalDate, isToday: Boolean, leaving: Boolean, onClick: () -> Unit, onActivity: (String) -> Unit) {
     val day = trip.day(date.toString())
     val kind = DayKind.of(day?.kind)
-    // A booking for a planned activity shows as that activity's row, not a second line.
-    // The day it is left shows only this stay's part of it: what is planned here and the way out.
-    val plan = day?.plan.orEmpty().filter { !leaving || trip.activity(it.activityId)?.stayId == stay.id }
-    val planned = plan.map { it.activityId }.toSet()
-    val booked = trip.commitments.filter { it.date == date.toString() && it.activityId !in planned && (!leaving || it.stayId == stay.id) }
-    // The day's actual work blocks, first start to last end.
     val blocks = if (leaving) emptyList() else workPlan.blocksOn(date.toString(), workHoursOn(stay, date))
-    val work = blocks.takeIf { it.isNotEmpty() }?.let { "${it.first().start}–${it.maxOf { b -> b.end }}" }
-    val rows = buildList {
-        plan.forEach { item ->
-            val a = trip.activities.firstOrNull { it.id == item.activityId } ?: return@forEach
-            val status = when (ItemStatus.of(item.status)) { ItemStatus.DONE -> "✅ "; ItemStatus.SKIPPED -> "⨯ "; else -> "" }
-            add(ItineraryRow(minuteOf(item.time) ?: Slot.of(item.slot).minute, "$status${item.time ?: Slot.of(item.slot).label}  ${a.tag ?: "•"} ${a.marked(trip.isBooked(a))}", trip.isBooked(a)) { onActivity(a.id) })
-        }
-        // Flights and other transfers leaving today; on the stay's first day, also one that left the day before (an overnight flight in).
-        trip.transfers.filter { it.date == date.toString() && (!leaving || it.from == stay.id) }.forEach { t ->
-            add(ItineraryRow(minuteOf(t.depart) ?: 0, "${t.depart ?: "Travel"}  ${modeEmoji(t.shownMode)} ${modeLabel(t.shownMode)} to ${trip.stay(t.to)?.name ?: t.to}", onClick = onClick))
-        }
-        if (date == trip.datesOf(stay).firstOrNull()) trip.transfers.filter { it.to == stay.id && it.date < date.toString() }.forEach { t ->
-            add(ItineraryRow(minuteOf(t.arrive) ?: 0, "${t.arrive ?: "Travel"}  ${modeEmoji(t.shownMode)} ${modeLabel(t.shownMode)} from ${trip.stay(t.from)?.name ?: t.from}", onClick = onClick))
-        }
-    }
-    Card(
-        onClick = onClick, modifier = Modifier.fillMaxWidth(),
-        colors = if (isToday) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(date.label() + if (isToday) " · Today" else "", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                // One pill: work hours say "work day" on their own.
-                if (work != null) Pill("💻 $work") else if (kind != DayKind.PLAN) Pill(kind.label)
+    val work = blocks.takeIf { it.isNotEmpty() }?.let { "💻 ${it.first().start}–${it.maxOf { b -> b.end }}" }
+    val rows = remember(trip, stay, date, leaving) { itineraryRows(trip, stay, date, leaving) }
+    val colors = MaterialTheme.colorScheme
+    Column {
+        Row(
+            Modifier.fillMaxWidth().background(if (isToday) colors.primaryContainer else colors.surfaceContainerHigh)
+                .clickable(onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 18.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(date.label() + if (isToday) " · Today" else "", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            (work ?: kind.label.takeIf { kind != DayKind.PLAN })?.let {
+                Text(it, style = MaterialTheme.typography.labelMedium, color = colors.primary)
             }
-            booked.forEach { c -> Text("🔒 ${listOfNotNull(c.start, c.end).joinToString("–")} ${c.title}".trim(), style = MaterialTheme.typography.bodySmall) }
-            rows.sortedBy { it.minute }.forEach { r ->
-                TextButton(onClick = r.onClick, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)) {
-                    Text(r.text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = bookedColor(r.booked, MaterialTheme.colorScheme.onSurface))
-                }
+            Text("›", style = MaterialTheme.typography.titleLarge, color = colors.onSurfaceVariant)
+        }
+        rows.forEachIndexed { i, row ->
+            TimelineRow(row, i == 0, i == rows.lastIndex) {
+                if (row.activityId == null) onClick() else onActivity(row.activityId)
             }
         }
     }
 }
 
-/** One line on a day card, ordered by [minute]: its time, or where its part of the day starts. */
-private class ItineraryRow(val minute: Int, val text: String, val booked: Boolean = false, val onClick: () -> Unit)
+internal data class ItineraryRow(
+    val time: String?,
+    val glyph: String,
+    val title: String,
+    val flexibleLabel: String = "—",
+    val activityId: String? = null,
+    val rating: String? = null,
+    val status: String? = null,
+    val minute: Int = minuteOf(time) ?: 0,
+)
+
+/** Order fixed events by local time. Flexible items keep their slot and never display a guessed time. */
+internal fun itineraryRows(trip: Trip, stay: Stay, date: LocalDate, leaving: Boolean): List<ItineraryRow> {
+    val key = date.toString()
+    val plan = trip.day(key)?.plan.orEmpty().filter { !leaving || trip.activity(it.activityId)?.stayId == stay.id }
+    val planned = plan.map { it.activityId }.toSet()
+    val commitments = trip.commitments.filter { it.date == key }
+    val linked = commitments.filter { it.activityId in planned }.associateBy { it.activityId }
+    val rows = mutableListOf<ItineraryRow>()
+    // A flight that departed the previous night belongs on the arrival day too.
+    val arrivals = if (date == trip.datesOf(stay).firstOrNull()) trip.transfers.filter { it.to == stay.id && it.date < key } else emptyList()
+    arrivals.forEach { t ->
+        rows += ItineraryRow(t.arrive, modeEmoji(t.shownMode), "${modeLabel(t.shownMode)} from ${trip.stay(t.from)?.name ?: t.from}", "Travel")
+    }
+    val arrival = arrivals.mapNotNull { minuteOf(it.arrive) }.maxOrNull() ?: 0
+    commitments.filter { it !in linked.values && (!leaving || it.stayId == stay.id) }.forEach { c ->
+        val glyph = when (c.kind) {
+            "work" -> "💻"
+            "booking" -> modeIn(c.title)?.let(::modeEmoji) ?: "🎟️"
+            else -> "📅"
+        }
+        val title = marked(c.title, null, ticket = false, booked = c.isBooked)
+        rows += ItineraryRow(c.start, glyph, title + (c.end?.let { " · until $it" } ?: ""), minute = minuteOf(c.start) ?: arrival)
+    }
+    plan.forEach { item ->
+        val a = trip.activity(item.activityId) ?: return@forEach
+        val status = when (ItemStatus.of(item.status)) {
+            ItemStatus.DONE -> "✅"
+            ItemStatus.SKIPPED -> "×"
+            else -> null
+        }
+        val slot = Slot.of(item.slot)
+        val time = linked[a.id]?.start ?: item.time
+        val title = a.marked(trip.isBooked(a), showRating = false)
+        rows += ItineraryRow(
+            time, a.tag ?: "•", title, slot.label, a.id, ratingMark(a.stars, a.isWontDo), status,
+            minuteOf(time) ?: maxOf(arrival, slot.minute),
+        )
+    }
+    trip.transfers.filter { it.date == key && (!leaving || it.from == stay.id) }.forEach { t ->
+        rows += ItineraryRow(t.depart, modeEmoji(t.shownMode), "${modeLabel(t.shownMode)} to ${trip.stay(t.to)?.name ?: t.to}", "Travel")
+    }
+    return rows.sortedBy { it.minute }
+}
+
+@Composable
+private fun TimelineRow(row: ItineraryRow, first: Boolean, last: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val fixed = row.time != null
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 50.dp)
+            .drawBehind {
+                val x = 100.dp.toPx()
+                drawLine(colors.outlineVariant, Offset(x, if (first) center.y else 0f), Offset(x, if (last) center.y else size.height), 1.5.dp.toPx())
+                val at = Offset(x, center.y)
+                drawCircle(colors.surface, 6.dp.toPx(), at)
+                if (fixed) drawCircle(colors.primary, 3.5.dp.toPx(), at)
+                else drawCircle(colors.primary, 3.dp.toPx(), at, style = Stroke(1.4.dp.toPx()))
+            }.padding(start = 6.dp, end = 16.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            row.time ?: row.flexibleLabel, Modifier.width(78.dp), textAlign = TextAlign.End,
+            style = if (fixed) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+            color = if (fixed) colors.primary else colors.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(30.dp))
+        Text(row.glyph, Modifier.width(26.dp), style = MaterialTheme.typography.bodyMedium)
+        Text(row.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        row.rating?.let {
+            Text(it, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodyMedium)
+            if (row.status == null) Spacer(Modifier.width(24.dp))
+        }
+        row.status?.let { Text(it, Modifier.padding(start = 8.dp), color = colors.primary, fontWeight = FontWeight.Bold) }
+    }
+}
 
 private fun minuteOf(time: String?) = time?.toTime()?.let { it.hour * 60 + it.minute }
 
