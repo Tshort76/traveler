@@ -6,6 +6,11 @@
     <!-- To say "you are offline" next to map links instead of letting them fail silently. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Explicit, user-requested reminders in the system clock. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Only on request to find nearby activities. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
     <application
         android:name=".App"
         android:allowBackup="true"

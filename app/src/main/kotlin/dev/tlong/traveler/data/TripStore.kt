@@ -46,7 +46,11 @@ data class BackupTrip(val base: Trip, val local: Trip, val archived: Boolean = f
 
 const val BACKUP_FORMAT = "traveler-backup"
 
-class TripStore(private val dao: TripDao, private val clock: () -> Long = System::currentTimeMillis) {
+class TripStore(
+    private val dao: TripDao,
+    private val onPurge: suspend (String) -> Unit = {},
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
 
     val summaries: Flow<List<TripSummary>> = dao.observeSummaries().map { rows ->
         rows.map { TripSummary(it.id, it.title, it.startDate, it.endDate, it.baseRevision, it.updatedAt, it.archived, it.deletedAt) }
@@ -135,9 +139,12 @@ class TripStore(private val dao: TripDao, private val clock: () -> Long = System
 
     suspend fun undelete(id: String) = dao.setDeleted(id, null)
 
-    suspend fun purge(id: String) = dao.purge(id)
+    suspend fun purge(id: String) {
+        dao.purge(id)
+        onPurge(id)
+    }
 
-    suspend fun purgeExpired() = dao.deletedBefore(clock() - DELETE_AFTER_MS).forEach { dao.purge(it) }
+    suspend fun purgeExpired() = dao.deletedBefore(clock() - DELETE_AFTER_MS).forEach { purge(it) }
 
     suspend fun markExported(local: Trip) = dao.markExported(local.id, clock(), Export.hash(local))
 

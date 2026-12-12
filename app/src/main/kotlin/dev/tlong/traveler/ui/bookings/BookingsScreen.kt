@@ -1,10 +1,9 @@
 package dev.tlong.traveler.ui.bookings
 
 import dev.tlong.traveler.domain.due
+import dev.tlong.traveler.domain.omittedFromPlan
 import dev.tlong.traveler.domain.calendarEntry
 import dev.tlong.traveler.ui.common.addToCalendar
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import java.time.LocalDate
 import dev.tlong.traveler.ui.common.Pill
@@ -112,14 +111,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.ui.platform.LocalContext
 import dev.tlong.traveler.ui.common.openUrl
 import dev.tlong.traveler.ui.common.rich
-import dev.tlong.traveler.model.LodgingOption
 import dev.tlong.traveler.domain.MapsLinks
-import dev.tlong.traveler.model.Rating
-import dev.tlong.traveler.domain.total
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -172,7 +165,11 @@ fun BookingsList(
     val context = LocalContext.current
     val all = remember(trip) { trip.bookables() }
     // Only what is on the plan: a suggestion needing a booking shows here once it is on a day.
-    val items = remember(all, group) { all.filter { (!it.unplanned || trip.planning.any { p -> p.id == it.key }) && (group == null || it.group == group) } }
+    val planned = remember(trip, all) {
+        val researched = trip.planning.mapTo(mutableSetOf()) { it.id }
+        all.filter { (!it.unplanned || it.key in researched) && !it.omittedFromPlan }
+    }
+    val items = remember(planned, group) { planned.filter { group == null || it.group == group } }
     // The type chips this list offers: lodging, flights and transfers on Bookings; all four from a day; none on Events.
     val types = Bookable.Type.entries.filter { group == null || (it == Bookable.Type.EVENT) == (group == Bookable.Group.EVENTS) }
     var booked by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -193,7 +190,14 @@ fun BookingsList(
     var expanded by rememberSaveable { mutableStateOf(setOf<String>()) }
     var open by remember { mutableStateOf<Bookable?>(null) }
     // The lodging option "Booked" was tapped on, which fills in the booking form.
-    var chosen by remember { mutableStateOf<LodgingOption?>(null) }
+    var chosen by remember { mutableStateOf<LodgingChoice?>(null) }
+    fun openDetails(b: Bookable, choice: LodgingChoice?) {
+        chosen = choice
+        open = b
+    }
+    fun openLink(url: String) {
+        if (!openUrl(context, url)) scope.launch { snackbar.showSnackbar("No app can open $url") }
+    }
     val listState = rememberLazyListState()
     fun undoable(message: String) = scope.launch { snackbar.offerUndo(session, message) }
     fun markNotBooked(b: Bookable) {
@@ -215,7 +219,10 @@ fun BookingsList(
         contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 48.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         header?.let { item("header") { it() } }
-        item("summary") { Summary(items, today) }
+        item("summary") {
+            if (header != null) PlanningTools(trip, planned, today, ::openDetails, ::openLink)
+            Summary(items, today)
+        }
         item("order") {
             var sorting by remember { mutableStateOf(false) }
             // One line: the sort as a menu, then the filters in a row that scrolls sideways.
@@ -254,8 +261,7 @@ fun BookingsList(
                 BookableRow(
                     trip, b, today, b.key in expanded,
                     onToggle = { expanded = if (b.key in expanded) expanded - b.key else expanded + b.key },
-                    onDetails = { o -> chosen = o; open = b },
-                    onLink = { url -> if (!openUrl(context, url)) scope.launch { snackbar.showSnackbar("No app can open $url") } },
+                    onDetails = { openDetails(b, it) }, onLink = ::openLink,
                 )
             }
         }
@@ -331,11 +337,17 @@ private fun Tag(text: String, due: Boolean) {
 }
 
 @Composable
-private fun BookableRow(
+internal fun BookableRow(
     trip: Trip, b: Bookable, today: LocalDate, expanded: Boolean,
-    onToggle: () -> Unit, onDetails: (LodgingOption?) -> Unit, onLink: (String) -> Unit,
+    onToggle: () -> Unit, onDetails: (LodgingChoice?) -> Unit, onLink: (String) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().clickable(onClickLabel = if (expanded) "Hide how to book" else "Show how to book", onClick = onToggle).padding(vertical = 2.dp)) {
+    var compare by rememberSaveable(b.key) { mutableStateOf(false) }
+    val stay = if (b.kind == Bookable.Kind.LODGING) trip.stay(b.id) else null
+    if (compare && stay != null) LodgingComparison(trip, stay, { compare = false }, onLink) {
+        compare = false
+        onDetails(it)
+    }
+    Column(Modifier.fillMaxWidth().clickable(onClickLabel = if (expanded) "Hide how to book" else "Show how to book", onClick = onToggle).heightIn(min = 48.dp).padding(vertical = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(b.glyph(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(36.dp))
             Column(Modifier.weight(1f)) {
@@ -354,8 +366,9 @@ private fun BookableRow(
         else if (expanded) Column(Modifier.padding(start = 36.dp, end = 4.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             b.how?.let { Text(rich(it), style = MaterialTheme.typography.bodyMedium) }
             b.price?.note?.let { Text("Price: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            if (b.kind == Bookable.Kind.LODGING) trip.stay(b.stayId)?.lodging?.let { l ->
-                if (l.options.isNotEmpty()) LodgingOptions(l.options, l.searched, onLink) { onDetails(it) }
+            val count = stay?.lodging?.options.orEmpty().size
+            if (count != 0) TextButton(onClick = { compare = true }) {
+                Text(if (count == 1) "View stay ›" else "Compare $count stays ›")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 b.url?.let { url ->
@@ -369,59 +382,6 @@ private fun BookableRow(
             }
         }
     }
-}
-
-/** A lodging search's shortlist: one line each, tap one for its advantage, drawback, link and "Booked". */
-@Composable
-private fun LodgingOptions(options: List<LodgingOption>, searched: String?, onLink: (String) -> Unit, onBooked: (LodgingOption) -> Unit) {
-    var openIndex by rememberSaveable { mutableStateOf(-1) }
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column {
-        Text(
-            listOfNotNull("${options.size} option${if (options.size == 1) "" else "s"}", searched?.let { runCatching { LocalDate.parse(it).shortLabel() }.getOrNull() }).joinToString(" · "),
-            style = MaterialTheme.typography.labelMedium, color = muted, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
-        )
-        options.forEachIndexed { i, o ->
-            val isOpen = i == openIndex
-            Column(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .then(if (isOpen) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(8.dp)) else Modifier)
-                    .clickable(onClickLabel = if (isOpen) "Hide details" else "Show details") { openIndex = if (isOpen) -1 else i }
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${i + 1}  ${o.name}", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    o.price?.let { Text(it.rateLabel() ?: it.label(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp)) }
-                }
-                Text(
-                    listOfNotNull(o.type?.replaceFirstChar { it.uppercase() }, o.room.takeIf { isOpen }, o.area, o.rating?.label(full = isOpen)).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall, color = muted,
-                    maxLines = if (isOpen) 3 else 1, overflow = TextOverflow.Ellipsis,
-                )
-                if (isOpen) {
-                    listOfNotNull(o.pro?.let { "+ $it" }, o.con?.let { "− $it" }).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
-                    o.price?.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
-                        o.url?.let { url ->
-                            OutlinedButton(onClick = { onLink(url) }) {
-                                Text("Open")
-                                Icon(OpenInNew, null, Modifier.padding(start = 6.dp).size(18.dp))
-                            }
-                        }
-                        OutlinedButton(onClick = { onBooked(o) }) { Text("Booked") }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** "9.0 Booking.com", or with [full] "9.0/10 Booking.com (1,240)": always on the platform's own scale. */
-private fun Rating.label(full: Boolean): String {
-    val score = "%.1f".format(score) + (outOf?.takeIf { full }?.let { "/" + "%.0f".format(it) } ?: "")
-    val count = reviews?.takeIf { full }?.let { " (" + "%,d".format(it) + ")" } ?: ""
-    return "$score $source$count"
 }
 
 /** What was recorded when it was booked, in place of the buttons; tap it to change the details. */
@@ -441,7 +401,7 @@ private fun BookingDetails(trip: Trip, b: Bookable, onLink: (String) -> Unit, on
             listOfNotNull(
                 b.ref?.let { "Confirmation" to it },
                 b.time?.let { "Time" to it },
-                b.price?.let { "Paid" to it.label() },
+                b.price?.let { "Price" to it.label() },
                 notes?.let { "Notes" to it },
             ).forEach { (k, v) ->
                 Row { Text(k, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(96.dp)); Text(v, style = MaterialTheme.typography.bodyMedium) }
@@ -491,17 +451,18 @@ private fun detailLine(trip: Trip, b: Bookable): String = listOfNotNull(
 
 /** Records a lodging or transfer booking: the details the confirmation gives, and what it cost. */
 @Composable
-private fun ReservationDialog(trip: Trip, b: Bookable, option: LodgingOption?, onDismiss: () -> Unit, onNotBooked: (() -> Unit)?, onDelete: (() -> Unit)?, onSave: (Edits.Booked) -> Unit) {
+private fun ReservationDialog(trip: Trip, b: Bookable, choice: LodgingChoice?, onDismiss: () -> Unit, onNotBooked: (() -> Unit)?, onDelete: (() -> Unit)?, onSave: (Edits.Booked) -> Unit) {
     val lodging = b.kind == Bookable.Kind.LODGING
-    val stay = trip.stay(b.stayId)
+    val option = choice?.option
+    val stay = trip.stay(if (lodging) b.id else b.stayId)
     var name by remember { mutableStateOf(option?.name ?: stay?.lodging?.name.orEmpty()) }
     var start by remember { mutableStateOf(b.time.orEmpty()) }
     var end by remember { mutableStateOf(trip.transfers.firstOrNull { it.id == b.id }?.arrive.orEmpty()) }
     var ref by remember { mutableStateOf(b.ref.orEmpty()) }
     var url by remember { mutableStateOf(option?.url ?: b.url.orEmpty()) }
-    var notes by remember { mutableStateOf(stay?.lodging?.notes.orEmpty()) }
+    var notes by remember { mutableStateOf(listOfNotNull(stay?.lodging?.notes, choice?.cancellation).joinToString("\n")) }
     var address by remember { mutableStateOf(stay?.lodging?.place?.let { it.address ?: it.query }.orEmpty()) }
-    val price = rememberPriceInput(option?.price?.let { p -> stay?.let { p.total(it.nights) } ?: p } ?: b.price)
+    val price = rememberPriceInput(if (choice != null) choice.total else b.price)
     val s = normalizeTime(start)
     val e = normalizeTime(end)
     val ok = (start.isBlank() || s != null) && (end.isBlank() || e != null) && price.ok
@@ -528,7 +489,7 @@ private fun ReservationDialog(trip: Trip, b: Bookable, option: LodgingOption?, o
                         isError = end.isNotBlank() && e == null, modifier = Modifier.weight(1f))
                 }
                 OutlinedTextField(ref, { ref = it }, label = { Text("Confirmation number (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                PriceField(price, if (b.booked) "Price paid (optional)" else "Price paid (estimate shown)")
+                PriceField(price, "Total price")
                 OutlinedTextField(url, { url = it }, label = { Text("Link (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (lodging) OutlinedTextField(notes, { notes = it }, label = { Text("Notes (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
             }

@@ -43,6 +43,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object TripsRoute
 @Serializable data class OverviewRoute(val tripId: String, val tab: Int = 0)
 @Serializable data class StayRoute(val tripId: String, val stayId: String, val tab: Int = 0)
+@Serializable data class PrepRoute(val tripId: String, val date: String)
 @Serializable data class DayRoute(val tripId: String, val date: String)
 @Serializable data object ImportRoute
 @Serializable data class HistoryRoute(val tripId: String)
@@ -85,6 +86,7 @@ class Navigator(private val nav: NavHostController) {
         popUpTo<OverviewRoute> { inclusive = true }
     }
     fun stay(tripId: String, stayId: String, tab: Int = 0) = nav.navigate(StayRoute(tripId, stayId, tab))
+    fun prep(tripId: String, date: LocalDate) = nav.navigate(PrepRoute(tripId, date.toString()))
     fun day(tripId: String, date: String, replace: Boolean = false) = nav.navigate(DayRoute(tripId, date)) {
         if (replace) nav.currentBackStackEntry?.destination?.id?.let { popUpTo(it) { inclusive = true } }
     }
@@ -129,6 +131,10 @@ fun TravelerNav() {
         composable<TripsRoute> { TripsScreen(navigator) }
         composable<OverviewRoute> { val r = it.toRoute<OverviewRoute>(); OverviewScreen(r.tripId, navigator, r.tab) }
         composable<StayRoute> { val r = it.toRoute<StayRoute>(); StayScreen(r.tripId, r.stayId, r.tab, navigator) }
+        composable<PrepRoute> {
+            val r = it.toRoute<PrepRoute>()
+            dev.tlong.traveler.ui.day.PrepScreen(r.tripId, LocalDate.parse(r.date), navigator)
+        }
         composable<DayRoute> { val r = it.toRoute<DayRoute>(); DayScreen(r.tripId, r.date, navigator) }
         composable<ImportRoute> { ImportScreen(navigator) }
         composable<BookingsRoute> { val r = it.toRoute<BookingsRoute>(); BookingsScreen(r.tripId, r.date, navigator) }

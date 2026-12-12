@@ -71,3 +71,6 @@ fun TravelerTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable ()
         MaterialTheme(colorScheme = scheme, content = content)
     }
 }
+
+internal val PostcardInk = Color.White
+internal val PostcardShade = listOf(Color(0x40112532), Color(0x99112532), Color(0x00112532))

@@ -33,7 +33,12 @@ import kotlinx.coroutines.withContext
 /** Hand-wired dependencies: one database, one store, one session per open trip. */
 class AppContainer(private val context: Context, db: TravelerDatabase = TravelerDatabase.open(context)) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    val store = TripStore(db.trips())
+    val store = TripStore(db.trips(), onPurge = { id ->
+        withContext(Dispatchers.IO) {
+            context.deleteSharedPreferences(dev.tlong.traveler.data.planningFile(id))
+            dev.tlong.traveler.ui.wallet.purgeWallet(context, id)
+        }
+    })
     val templates = TemplateStore(db.templates())
     private val router = ImportRouter(store)
 

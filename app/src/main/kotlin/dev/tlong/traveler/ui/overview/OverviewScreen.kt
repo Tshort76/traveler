@@ -145,6 +145,7 @@ private fun Overview(session: TripSession, navigator: Navigator, initialTab: Int
     var renaming by remember { mutableStateOf(false) }
     val checklist by session.checklist.collectAsStateWithLifecycle()
     var editingLink by remember { mutableStateOf<LinkTarget?>(null) }
+    var wallet by rememberSaveable { mutableStateOf(false) }
     var showLinks by remember { mutableStateOf(false) }
     var showPastStays by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
@@ -178,6 +179,9 @@ private fun Overview(session: TripSession, navigator: Navigator, initialTab: Int
                 },
                 actions = {
                     SaveIndicator(saveState, session::retrySave)
+                    IconButton(onClick = { navigator.prep(trip.id, today.plusDays(1).coerceIn(trip.start, trip.end)) }) {
+                        Text("🌙", style = MaterialTheme.typography.titleLarge)
+                    }
                     Box {
                         IconButton(onClick = { exportMenu = true }) { Icon(Icons.Default.Share, "Export trip") }
                         DropdownMenu(exportMenu, onDismissRequest = { exportMenu = false }) {
@@ -206,6 +210,7 @@ private fun Overview(session: TripSession, navigator: Navigator, initialTab: Int
                             DropdownMenuItem(text = { Text("Import a revision…") }, onClick = { menu = false; openRevision.launch(TRIP_MIME_TYPES) })
                             DropdownMenuItem(text = { Text("History and undo import") }, onClick = { menu = false; navigator.history(trip.id) })
                             DropdownMenuItem(text = { Text("Trip links (${trip.links.size})…") }, onClick = { menu = false; showLinks = true })
+                            DropdownMenuItem(text = { Text("Reservation wallet") }, onClick = { menu = false; wallet = true })
                             DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; renaming = true })
                         }
                     }
@@ -230,6 +235,7 @@ private fun Overview(session: TripSession, navigator: Navigator, initialTab: Int
                     onEvents = { navigator.events(trip.id) },
                     onChecklist = { navigator.checklist(trip.id, it) },
                     onNotes = { navigator.notes(trip.id) },
+                    onWallet = { wallet = true },
                 )
             })
         }
@@ -277,6 +283,7 @@ private fun Overview(session: TripSession, navigator: Navigator, initialTab: Int
         }
     }
 
+    if (wallet) dev.tlong.traveler.ui.wallet.ReservationWallet(trip, null) { wallet = false }
     if (renaming) RenameDialog(trip.title, onDismiss = { renaming = false }) { name ->
         renaming = false
         session.edit("Rename trip") { Edits.rename(it, name) }

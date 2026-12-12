@@ -37,11 +37,13 @@ fun TripShortcuts(
     onEvents: () -> Unit,
     onChecklist: (tab: Int) -> Unit,
     onNotes: () -> Unit,
+    onWallet: () -> Unit,
 ) {
     val events = remember(trip) { trip.bookables().filter { !it.unplanned && it.group == Bookable.Group.EVENTS } }
     val today = LocalDate.now()
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Shortcut("🎟️", "Events", events.count { it.booked } to events.size, onEvents, due = events.any { it.due(today) })
+        Shortcut("👛", "Reservation wallet", null, onWallet)
         Kind.entries.forEach { k -> Shortcut(k.glyph(), k.label(), Checklists.tally(checklist, k), { onChecklist(k.ordinal) }) }
         Shortcut("📝", "Notes", null, onNotes)
     }

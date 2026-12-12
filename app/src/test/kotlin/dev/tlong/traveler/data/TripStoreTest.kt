@@ -15,6 +15,7 @@ import dev.tlong.traveler.domain.normalized
 import dev.tlong.traveler.model.TripJson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import dev.tlong.traveler.model.TripReader
@@ -163,13 +164,17 @@ class TripStoreTest {
     @Test
     fun `save state reaches saved only after the write`() = runBlocking {
         store.importNew(Fixtures.iguazu)
-        val session = TripSession(store.load("argentina-2026-11")!!, store, CoroutineScope(Dispatchers.IO))
+        // Run the writer on this event loop so it cannot overtake the Saving assertion.
+        val writer = SupervisorJob()
+        val session = TripSession(store.load("argentina-2026-11")!!, store, CoroutineScope(coroutineContext + writer))
         session.edit("note") { Edits.setDayNote(it, "2026-11-10", "x") }
         assertEquals(SaveState.Saving, session.saveState.value)
         session.saveState.first { it == SaveState.Saved }
         assertEquals("x", store.load("argentina-2026-11")!!.local.days.first { it.date == "2026-11-10" }.note)
         assertEquals("note", session.undo())
         assertNull(session.trip.value.days.first { it.date == "2026-11-10" }.userEdited.firstOrNull())
+        session.saveState.first { it == SaveState.Saved }
+        writer.cancel()
     }
 
     @Test

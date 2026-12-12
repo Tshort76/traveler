@@ -262,6 +262,8 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
     // A travel day at the home airport has no itinerary to go back to.
     val backTo = stay?.takeIf { s -> trip.destinations.any { it.id == s.id } }?.id
     BackHandler { navigator.backFromDay(trip.id, backTo) }
+    var showTools by remember(date) { mutableStateOf(false) }
+    if (showTools && local != null) DayTools(session, trip, local) { showTools = false }
     var editingNote by remember(date) { mutableStateOf(false) }
     var picker by remember { mutableStateOf<AddAt?>(null) }
     var again by remember { mutableStateOf<Pair<Activity, AddAt>?>(null) }
@@ -396,11 +398,21 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
                         }
                     }
                 }) { Text("🧭", style = MaterialTheme.typography.titleLarge) }
-                backTo?.let { id -> IconButton(onClick = { navigator.stay(trip.id, id, tab = 1) }) { Text("🎭", style = MaterialTheme.typography.titleLarge) } }
+                TextButton(onClick = { showTools = true }) { Text("Plan") }
                 IconButton(onClick = { navigator.tripCalendar(trip.id) }) { Icon(Icons.Default.DateRange, "Trip calendar") }
                 Box {
                     IconButton(onClick = { addMenu = true }) { Icon(Icons.Default.Add, "Add to this day") }
                     DropdownMenu(addMenu, onDismissRequest = { addMenu = false }) {
+                        if (local == java.time.LocalDate.now(stay?.zone ?: ZoneId.systemDefault()) && dayIndex < trip.days.lastIndex) {
+                            DropdownMenuItem(text = { Text("Prepare for tomorrow") }, onClick = {
+                                addMenu = false
+                                navigator.prep(trip.id, local.plusDays(1))
+                            })
+                        }
+                        DropdownMenuItem(text = { Text("Prepare for this day") }, onClick = { addMenu = false; navigator.prep(trip.id, local) })
+                        backTo?.let { id ->
+                            DropdownMenuItem(text = { Text("Stay activities") }, onClick = { addMenu = false; navigator.stay(trip.id, id, tab = 1) })
+                        }
                         DropdownMenuItem(text = { Text("Activity…") }, onClick = { addMenu = false; picker = AddAt(Slot.ALLDAY, null) })
                         DropdownMenuItem(text = { Text("Booking…") }, onClick = { addMenu = false; booking = BookingTarget(null) })
                         DropdownMenuItem(text = { Text("Work block") }, onClick = {

@@ -37,6 +37,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.filled.Add
 import dev.tlong.traveler.domain.nights
+import dev.tlong.traveler.domain.DayPlanner
+import dev.tlong.traveler.ui.day.DayTools
+import dev.tlong.traveler.ui.common.DestinationHeader
+import androidx.compose.foundation.layout.statusBarsPadding
+import dev.tlong.traveler.ui.theme.PostcardInk
+import dev.tlong.traveler.domain.arriveDate
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -143,6 +149,7 @@ internal fun StayContent(session: TripSession, trip: Trip, stay: Stay, initialTa
     val snackbar = remember { SnackbarHostState() }
     val overlays = rememberOverlays()
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
+    var tools by remember { mutableStateOf<Pair<LocalDate, String?>?>(null) }
     var editingNights by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val pool = remember(trip, stay.id) { trip.activities.filter { it.stayId == stay.id } }
@@ -173,17 +180,22 @@ internal fun StayContent(session: TripSession, trip: Trip, stay: Stay, initialTa
                         bulk("Delete ${selection.size}", "Deleted ${selection.size} ${if (selection.size == 1) "activity" else "activities"}") { t, ids -> Edits.deleteActivities(t, ids) }
                     }) { Icon(Icons.Default.Delete, "Delete") }
                 },
-            ) else TopAppBar(
+            ) else if (tab == 0) Column(Modifier.statusBarsPadding()) {
+                DestinationHeader(stay, stay.name.substringAfter(" · "), stay.name.substringBefore(" · ", ""),
+                    navigator::back, label = "Itinerary") {
+                    IconButton(onClick = {
+                        val next = LocalDate.now(stay.zone).plusDays(1)
+                        navigator.prep(trip.id, next.coerceIn(stay.arriveDate, stay.departDate))
+                    }) { Text("🌙", style = MaterialTheme.typography.titleLarge) }
+                    TextButton(onClick = { editingNights = true }) {
+                        Text(nightsLabel(stay.nights), color = PostcardInk, maxLines = 1)
+                    }
+                }
+                SaveIndicator(saveState, session::retrySave)
+            } else TopAppBar(
                 title = { Text(stay.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { BackButton(navigator) },
-                actions = {
-                    SaveIndicator(saveState, session::retrySave)
-                    if (tab == 0) {
-                        TextButton(onClick = { editingNights = true }) {
-                            Text(nightsLabel(stay.nights), maxLines = 1)
-                        }
-                    }
-                },
+                actions = { SaveIndicator(saveState, session::retrySave) },
             )
         },
         floatingActionButton = {
@@ -199,11 +211,12 @@ internal fun StayContent(session: TripSession, trip: Trip, stay: Stay, initialTa
                 Tab(tab == 1, onClick = { tab = 1 }, text = { Text("Activities (${pool.size})") })
             }
             when (tab) {
-                0 -> ItineraryTab(trip, stay, work, onDay = { navigator.day(trip.id, it) }, onActivity = { overlays.detail = it })
+                0 -> ItineraryTab(trip, stay, work, onTools = { d, id -> tools = d to id }, onDay = { navigator.day(trip.id, it) }, onActivity = { overlays.detail = it })
                 else -> PoolTab(trip, stay, pool, overlays, selection, onShown = { shown = it }) { id -> picked = (selection ?: emptySet()).let { if (id in it) it - id else it + id } }
             }
         }
     }
+    tools?.let { (date, id) -> DayTools(session, trip, date, id) { tools = null } }
     OverlayHost(session, trip, overlays, snackbar, onGoToDay = { navigator.day(trip.id, it) })
     if (editingNights) NightsDialog(trip, stay, onDismiss = { editingNights = false }) { nights, from ->
         editingNights = false
@@ -214,7 +227,7 @@ internal fun StayContent(session: TripSession, trip: Trip, stay: Stay, initialTa
 }
 
 @Composable
-private fun ItineraryTab(trip: Trip, stay: Stay, work: WorkPlan, onDay: (String) -> Unit, onActivity: (ActivityTarget) -> Unit) {
+private fun ItineraryTab(trip: Trip, stay: Stay, work: WorkPlan, onTools: (LocalDate, String?) -> Unit, onDay: (String) -> Unit, onActivity: (ActivityTarget) -> Unit) {
     // The stay's days, then the day it is left, which belongs to the next stay.
     val own = remember(trip, stay.id) { trip.datesOf(stay) }
     val leaving = stay.departDate.takeIf { it !in own && it in trip.dates() }
@@ -237,13 +250,13 @@ private fun ItineraryTab(trip: Trip, stay: Stay, work: WorkPlan, onDay: (String)
             if (groups.size > 1) item("w$w") {
                 SectionTitle("Week ${w + 1} · ${week.first().shortLabel()} – ${week.last().shortLabel()}", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
-            items(shown, key = { it.toString() }) { d -> ItineraryDay(trip, stay, work, weather, d, d == today, leaving = d == leaving, onClick = { onDay(d.toString()) }, onActivity = onActivity) }
+            items(shown, key = { it.toString() }) { d -> ItineraryDay(trip, stay, work, weather, d, d == today, leaving = d == leaving, onClick = { onDay(d.toString()) }, onActivity = onActivity, onTools = { onTools(d, it) }) }
         }
     }
 }
 
 @Composable
-internal fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, weather: StayWeather, date: LocalDate, isToday: Boolean, leaving: Boolean, onClick: () -> Unit, onActivity: (ActivityTarget) -> Unit) {
+internal fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, weather: StayWeather, date: LocalDate, isToday: Boolean, leaving: Boolean, onClick: () -> Unit, onActivity: (ActivityTarget) -> Unit, onTools: ((String?) -> Unit)? = null) {
     val rows = remember(trip, stay, date, leaving, workPlan) {
         val blocks = if (leaving) emptyList() else workPlan.blocksOn(date.toString(), workHoursOn(stay, date))
         workTimeline(itineraryRows(trip, stay, date, leaving), blocks)
@@ -266,8 +279,12 @@ internal fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, weather: S
             DayWeather(weather, date, stay.climate)
             Text("›", style = MaterialTheme.typography.titleLarge, color = colors.onSurfaceVariant)
         }
+        val planner = remember(trip, date, workPlan) { lazy { DayPlanner(trip, date, workPlan) } }
         rows.forEachIndexed { i, row ->
-            TimelineRow(row, i == 0, i == rows.lastIndex) {
+            val suggestion = if (row.conflict && row.visitId != null && onTools != null) {
+                remember(planner, row.visitId) { planner.value.moveTime(row.visitId) }
+            } else null
+            TimelineRow(row, i == 0, i == rows.lastIndex, suggestion, { onTools?.invoke(row.visitId) }) {
                 if (row.activityId == null) onClick() else onActivity(ActivityTarget(row.activityId, row.visitId))
             }
         }
@@ -338,7 +355,9 @@ internal fun itineraryRows(trip: Trip, stay: Stay, date: LocalDate, leaving: Boo
 }
 
 @Composable
-private fun TimelineRow(row: ItineraryRow, first: Boolean, last: Boolean, onClick: () -> Unit) {
+private fun TimelineRow(
+    row: ItineraryRow, first: Boolean, last: Boolean, suggestion: String?, onMove: () -> Unit, onClick: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val work = LocalWorkColors.current
     val start = row.band == WorkBand.START
@@ -381,7 +400,10 @@ private fun TimelineRow(row: ItineraryRow, first: Boolean, last: Boolean, onClic
             if (start) Text("Work hours", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
         } else {
             Text(row.glyph, Modifier.width(27.dp), fontSize = 15.sp)
-            Text(row.title, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 19.sp)
+            Column(Modifier.weight(1f)) {
+                Text(row.title, fontSize = 15.sp, lineHeight = 19.sp)
+                if (suggestion != null) TextButton(onClick = onMove) { Text("Move to $suggestion →") }
+            }
             row.end?.let { Text("until $it", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant) }
             row.status?.let { Text(it, Modifier.padding(start = 6.dp), color = colors.primary, fontWeight = FontWeight.Bold) }
         }

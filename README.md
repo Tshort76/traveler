@@ -63,6 +63,21 @@ Use **Schedule → Repeat during stay** to make a visit on each selected weekday
 
 Bookings, checklists, packing and notes are reached through the trip’s **Planning** tab. Changes save automatically and can be undone. During the trip, the app opens on today’s day when it belongs to a destination stay.
 
+### The night before
+
+Tap **🌙** on a trip or stay to preview tomorrow. Before the trip, the preview starts on the first day. Use the arrows to look ahead. From the day calendar, **+ → Prepare for this day** opens that date.
+
+- Select a timed outing. **Edit estimate** works backward from its start using travel time, check-in lead time and an adjustable buffer. Traveler recognizes explicit instructions such as “1h20 each way” and “check in 30 minutes before”. Check the estimate against the operator’s advice. The clock button opens the phone’s alarm app for the next occurrence of that time. For later dates, add a calendar event and choose an alert there.
+- Check the weather, copy a confirmation, open your tickets and tick off suggested preparations. Weather-based packing uses the forecast when available and typical conditions otherwise.
+- **Plan** offers conflict fixes, indoor alternatives and ideas that fit your pace. **Last chance** highlights highly rated places with no later opening day in the stay. Apply a suggestion to edit the plan, or leave it alone.
+- **Nearby** compares saved places with a chosen starting point or, on request, your approximate location. **Route** estimates travel times from straight-line distances, without traffic or street routing. Preview a shorter order for flexible stops before applying it. Directions open in Maps.
+
+### Booking and costs
+
+In **Planning**, tap the countdown for outstanding bookings or **Budget** for estimates, commitments and recorded payments by currency. Expand lodging with researched options and choose **Compare stays**. You can save favorites, add fees and cancellation terms, and compare nightly rates or totals. Prices and policies come from the trip and your entries. Confirm current terms with the provider.
+
+Open **👛** from Planning or **Wallet** in a day preview. Attach an image, QR screenshot or unlocked PDF up to 24 MB with **+**. Traveler keeps an offline copy. Confirmations are still part of the trip file. Attachments, payments, favorites, researched terms and preparation settings are excluded from Traveler exports and backups. Permanent trip deletion removes these local extras. When recording a booking, the selected cancellation details can be saved with its notes.
+
 *Screenshots use the demo trip. Explore it through Settings → Load the demo trip.*
 
 ## Trip files
