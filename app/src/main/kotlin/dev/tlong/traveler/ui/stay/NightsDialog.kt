@@ -35,6 +35,8 @@ import dev.tlong.traveler.domain.withNights
 import dev.tlong.traveler.model.Stay
 import dev.tlong.traveler.model.Trip
 
+internal fun nightsLabel(n: Int) = "$n night${if (n == 1) "" else "s"}"
+
 /** How many nights [stay] lasts, and whether the next stay or the rest of the trip absorbs the change. */
 @Composable
 fun NightsDialog(trip: Trip, stay: Stay, onDismiss: () -> Unit, onChange: (Int, NightsFrom) -> Unit) {
@@ -43,7 +45,6 @@ fun NightsDialog(trip: Trip, stay: Stay, onDismiss: () -> Unit, onChange: (Int, 
     var from by remember { mutableStateOf(if (next != null) NightsFrom.NEXT_STAY else NightsFrom.LATER_STAYS) }
     val change = remember(trip, nights, from) { trip.withNights(stay.id, nights, from) }
     val shift = nights - stay.nights
-    fun plural(n: Int) = "$n night${if (n == 1) "" else "s"}"
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -52,13 +53,13 @@ fun NightsDialog(trip: Trip, stay: Stay, onDismiss: () -> Unit, onChange: (Int, 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { nights-- }, enabled = nights > 1) { Text("−", style = MaterialTheme.typography.titleLarge) }
-                    Text(plural(nights), style = MaterialTheme.typography.titleMedium)
+                    Text(nightsLabel(nights), style = MaterialTheme.typography.titleMedium)
                     IconButton(onClick = { nights++ }) { Icon(Icons.Default.Add, "One night more") }
                 }
                 Text("${stay.arriveDate.label()} – ${stay.arriveDate.plusDays(nights.toLong()).label()}")
                 val later = "Later stays move · trip ends ${trip.end.plusDays(shift.toLong()).label()}"
                 if (next != null) {
-                    Choice("${next.name} · ${plural(next.nights - shift)}", from == NightsFrom.NEXT_STAY, enabled = next.nights - shift >= 1) { from = NightsFrom.NEXT_STAY }
+                    Choice("${next.name} · ${nightsLabel(next.nights - shift)}", from == NightsFrom.NEXT_STAY, enabled = next.nights - shift >= 1) { from = NightsFrom.NEXT_STAY }
                     Choice(later, from == NightsFrom.LATER_STAYS) { from = NightsFrom.LATER_STAYS }
                 } else if (shift != 0) {
                     Text(later)

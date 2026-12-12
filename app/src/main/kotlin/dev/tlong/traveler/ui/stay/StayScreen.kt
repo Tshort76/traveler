@@ -36,7 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DateRange
+import dev.tlong.traveler.domain.nights
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -137,7 +137,7 @@ fun StayScreen(tripId: String, stayId: String, initialTab: Int, navigator: Navig
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StayContent(session: TripSession, trip: Trip, stay: Stay, initialTab: Int, navigator: Navigator) {
+internal fun StayContent(session: TripSession, trip: Trip, stay: Stay, initialTab: Int, navigator: Navigator) {
     val saveState by session.saveState.collectAsStateWithLifecycle()
     val work by session.work.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -178,7 +178,11 @@ private fun StayContent(session: TripSession, trip: Trip, stay: Stay, initialTab
                 navigationIcon = { BackButton(navigator) },
                 actions = {
                     SaveIndicator(saveState, session::retrySave)
-                    IconButton(onClick = { editingNights = true }) { Icon(Icons.Default.DateRange, "Change nights") }
+                    if (tab == 0) {
+                        TextButton(onClick = { editingNights = true }) {
+                            Text(nightsLabel(stay.nights), maxLines = 1)
+                        }
+                    }
                 },
             )
         },
@@ -204,7 +208,7 @@ private fun StayContent(session: TripSession, trip: Trip, stay: Stay, initialTab
     if (editingNights) NightsDialog(trip, stay, onDismiss = { editingNights = false }) { nights, from ->
         editingNights = false
         if (session.edit("Change nights") { it.withNights(stay.id, nights, from)?.trip ?: it }) {
-            scope.launch { snackbar.offerUndo(session, "${stay.name}: $nights night${if (nights == 1) "" else "s"}") }
+            scope.launch { snackbar.offerUndo(session, "${stay.name}: ${nightsLabel(nights)}") }
         }
     }
 }
