@@ -5,6 +5,12 @@ import dev.tlong.traveler.domain.arriveDate
 import dev.tlong.traveler.domain.departDate
 import dev.tlong.traveler.domain.stay
 import dev.tlong.traveler.ui.stay.itineraryRows
+import dev.tlong.traveler.ui.stay.ItineraryRow
+import dev.tlong.traveler.ui.stay.WorkBand
+import dev.tlong.traveler.ui.stay.workTimeline
+import dev.tlong.traveler.domain.WorkBlock
+import dev.tlong.traveler.domain.WorkPlan
+import dev.tlong.traveler.domain.workHoursOn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,7 +39,9 @@ class ItineraryTest {
         val rows = itineraryRows(edited, stay, date, leaving = false)
         assertEquals(listOf("09:45", "12:00", "14:30"), rows.mapNotNull { it.time })
         assertTrue(rows.single { it.activityId == "avenida-alvear" }.title.endsWith("✓"))
-        assertEquals("Team planning call · until 13:00", rows.single { it.time == "12:00" }.title)
+        val call = rows.single { it.time == "12:00" }
+        assertEquals("Team planning call", call.title)
+        assertEquals("13:00", call.end)
         assertEquals("×", rows.single { it.activityId == "el-ateneo" }.status)
     }
 
@@ -41,5 +49,30 @@ class ItineraryTest {
     fun `departure day omits activities at the next stay`() {
         val rows = itineraryRows(trip, stay, stay.departDate, leaving = true)
         assertTrue(rows.single().title.contains("San Telmo"))
+    }
+
+    @Test
+    fun `work on Tuesday highlights coffee but leaves the call and unscheduled walk alone`() {
+        val date = stay.arriveDate.plusDays(1)
+        val events = itineraryRows(trip, stay, date, false)
+        val rows = workTimeline(events, WorkPlan.defaultBlocks(workHoursOn(stay, date)))
+        assertEquals(listOf("11:00", "12:00", "14:30", "15:00", null, null), rows.map { it.time })
+        assertEquals("14:30", rows.single { it.conflict }.time)
+        assertEquals(WorkBand.INSIDE, rows[1].band)
+        assertEquals(WorkBand.NONE, rows[4].band)
+        assertEquals(events, workTimeline(events, emptyList()))
+    }
+
+    @Test
+    fun `split shifts keep a gap and conflicts use the full event duration with exclusive ends`() {
+        val blocks = listOf(WorkBlock("14:00", "16:00"), WorkBlock("10:00", "12:00"))
+        val events = listOf("09:00", "09:30", "10:00", "12:00", "14:00", "16:00").map {
+            ItineraryRow(it, "", "Visit", minutes = 60)
+        }
+        val rows = workTimeline(events, blocks)
+        assertEquals(listOf("09:30", "10:00", "14:00"), rows.filter { it.conflict }.map { it.time })
+        assertEquals(listOf(WorkBand.END, WorkBand.NONE), rows.filter { it.time == "12:00" }.map { it.band })
+        assertEquals(listOf(WorkBand.START, WorkBand.INSIDE), rows.filter { it.time == "14:00" }.map { it.band })
+        assertEquals(4, workTimeline(emptyList(), blocks).size)
     }
 }

@@ -1,14 +1,13 @@
 package dev.tlong.traveler.ui
 
 import androidx.compose.material3.Surface
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.tlong.traveler.Fixtures
 import dev.tlong.traveler.data.Forecast
 import dev.tlong.traveler.domain.WorkPlan
 import dev.tlong.traveler.domain.arriveDate
-import dev.tlong.traveler.domain.label
 import dev.tlong.traveler.domain.stay
 import dev.tlong.traveler.ui.stay.ItineraryDay
 import dev.tlong.traveler.ui.stay.StayWeather
@@ -56,7 +55,7 @@ class DayHeaderTest {
             weather.days = mapOf(date to Forecast(23.0, 11.0, 2, 35))
         }
         compose.onNodeWithText("35%", substring = true).assertExists()
-        compose.onNodeWithText(date.label()).performClick()
+        compose.onNodeWithText(date.dayOfMonth.toString()).performClick()
         compose.runOnIdle { assertTrue(opened) }
     }
 }

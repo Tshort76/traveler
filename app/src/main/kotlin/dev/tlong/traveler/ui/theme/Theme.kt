@@ -45,6 +45,11 @@ private val Dark = darkColorScheme(
 /** The text colour of something booked, beside its ✓: green enough to read at a glance, 4.5:1 on surface and primaryContainer. */
 val LocalBookedColor = staticCompositionLocalOf { Color(0xFF1B6E20) }
 
+internal data class WorkColors(val band: Color, val conflict: Color)
+private val lightWork = WorkColors(Color(0xFFD9DBD8), Color(0xFF984B16))
+private val darkWork = WorkColors(Color(0xFF414846), Color(0xFFFFBF7B))
+internal val LocalWorkColors = staticCompositionLocalOf { lightWork }
+
 /** Tints that tell stays apart on the trip calendar, in visit order and cycling; onSurface text reads on each. */
 val LocalStayColors = staticCompositionLocalOf { lightStays }
 
@@ -58,7 +63,11 @@ private val darkStays = listOf(
 @Composable
 fun TravelerTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val scheme = if (dark) Dark else Light
-    androidx.compose.runtime.CompositionLocalProvider(LocalBookedColor provides if (dark) Color(0xFF81C784) else Color(0xFF1B6E20), LocalStayColors provides if (dark) darkStays else lightStays) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalBookedColor provides if (dark) Color(0xFF81C784) else Color(0xFF1B6E20),
+        LocalStayColors provides if (dark) darkStays else lightStays,
+        LocalWorkColors provides if (dark) darkWork else lightWork,
+    ) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
 }

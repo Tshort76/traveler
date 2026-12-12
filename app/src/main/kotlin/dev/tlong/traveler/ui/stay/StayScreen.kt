@@ -43,7 +43,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import dev.tlong.traveler.ui.common.ratingMark
+import dev.tlong.traveler.ui.theme.LocalWorkColors
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -83,7 +83,7 @@ import dev.tlong.traveler.domain.datesOf
 import dev.tlong.traveler.domain.day
 import dev.tlong.traveler.domain.departDate
 import dev.tlong.traveler.domain.isBooked
-import dev.tlong.traveler.domain.label
+import dev.tlong.traveler.domain.visitMinutes
 import dev.tlong.traveler.domain.shortLabel
 import dev.tlong.traveler.domain.stay
 import dev.tlong.traveler.domain.toDate
@@ -97,7 +97,8 @@ import dev.tlong.traveler.domain.WorkPlan
 import dev.tlong.traveler.ui.common.modeEmoji
 import dev.tlong.traveler.ui.common.modeLabel
 import dev.tlong.traveler.model.Activity
-import dev.tlong.traveler.model.DayKind
+import androidx.compose.ui.unit.sp
+import java.time.format.DateTimeFormatter
 import dev.tlong.traveler.model.ItemStatus
 import dev.tlong.traveler.model.modeIn
 import androidx.compose.ui.graphics.Color
@@ -239,26 +240,24 @@ private fun ItineraryTab(trip: Trip, stay: Stay, work: WorkPlan, onDay: (String)
 
 @Composable
 internal fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, weather: StayWeather, date: LocalDate, isToday: Boolean, leaving: Boolean, onClick: () -> Unit, onActivity: (ActivityTarget) -> Unit) {
-    val day = trip.day(date.toString())
-    val kind = DayKind.of(day?.kind)
-    val blocks = if (leaving) emptyList() else workPlan.blocksOn(date.toString(), workHoursOn(stay, date))
-    val work = blocks.takeIf { it.isNotEmpty() }?.let { "💻 ${it.first().start}–${it.maxOf { b -> b.end }}" }
-    val rows = remember(trip, stay, date, leaving) { itineraryRows(trip, stay, date, leaving) }
+    val rows = remember(trip, stay, date, leaving, workPlan) {
+        val blocks = if (leaving) emptyList() else workPlan.blocksOn(date.toString(), workHoursOn(stay, date))
+        workTimeline(itineraryRows(trip, stay, date, leaving), blocks)
+    }
     val colors = MaterialTheme.colorScheme
     Column {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp)
-                .padding(horizontal = 18.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 66.dp)
+                .padding(horizontal = 20.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            Text(date.dayOfMonth.toString(), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = colors.primary)
             Column(Modifier.weight(1f)) {
                 Text(
-                    (if (isToday) "Today · " else "") + date.label(),
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.primary,
+                    if (isToday) "Today" else date.format(DateTimeFormatter.ofPattern("EEEE")),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                 )
-                (work ?: kind.label.takeIf { kind != DayKind.PLAN })?.let {
-                    Text(it, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                }
+                Text(date.format(DateTimeFormatter.ofPattern("MMMM")), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
             DayWeather(weather, date, stay.climate)
             Text("›", style = MaterialTheme.typography.titleLarge, color = colors.onSurfaceVariant)
@@ -268,7 +267,7 @@ internal fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, weather: S
                 if (row.activityId == null) onClick() else onActivity(ActivityTarget(row.activityId, row.visitId))
             }
         }
-        HorizontalDivider(Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
+        HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
     }
 }
 
@@ -278,7 +277,12 @@ internal data class ItineraryRow(
     val title: String,
     val flexibleLabel: String = "—",
     val activityId: String? = null,
-    val rating: String? = null,
+    val end: String? = null,
+    val minutes: Int? = null,
+    val isWork: Boolean = false,
+    val slot: Slot? = null,
+    val band: WorkBand = WorkBand.NONE,
+    val conflict: Boolean = false,
     val status: String? = null,
     val minute: Int = minuteOf(time) ?: 0,
     val visitId: String? = null,
@@ -305,12 +309,12 @@ internal fun itineraryRows(trip: Trip, stay: Stay, date: LocalDate, leaving: Boo
             else -> "📅"
         }
         val title = marked(c.title, null, ticket = false, booked = c.isBooked)
-        rows += ItineraryRow(c.start, glyph, title + (c.end?.let { " · until $it" } ?: ""), minute = minuteOf(c.start) ?: arrival)
+        rows += ItineraryRow(c.start, glyph, title, end = c.end, isWork = c.kind == "work", minute = minuteOf(c.start) ?: arrival)
     }
     plan.forEach { item ->
         val a = trip.activity(item.activityId) ?: return@forEach
         val status = when (ItemStatus.of(item.status)) {
-            ItemStatus.DONE -> "✅"
+            ItemStatus.DONE -> "✓"
             ItemStatus.SKIPPED -> "×"
             else -> null
         }
@@ -318,8 +322,9 @@ internal fun itineraryRows(trip: Trip, stay: Stay, date: LocalDate, leaving: Boo
         val time = linked[item.id]?.start ?: item.time
         val title = a.marked(linked[item.id]?.isBooked == true, showRating = false)
         rows += ItineraryRow(
-            time, a.tag ?: "•", title, slot.label, a.id, ratingMark(a.stars, a.isWontDo), status,
-            minuteOf(time) ?: maxOf(arrival, slot.minute), visitId = item.id,
+            time, a.tag ?: "•", title, slot.label, a.id, status = status, slot = slot,
+            minute = minuteOf(time) ?: maxOf(arrival, slot.minute), visitId = item.id,
+            minutes = item.visitMinutes(a, linked[item.id]), isWork = linked[item.id]?.kind == "work",
         )
     }
     trip.transfers.filter { it.date == key && (!leaving || it.from == stay.id) }.forEach { t ->
@@ -331,36 +336,55 @@ internal fun itineraryRows(trip: Trip, stay: Stay, date: LocalDate, leaving: Boo
 @Composable
 private fun TimelineRow(row: ItineraryRow, first: Boolean, last: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val fixed = row.time != null
+    val work = LocalWorkColors.current
+    val start = row.band == WorkBand.START
+    val end = row.band == WorkBand.END
+    val boundary = start || end
+    val shaded = row.band != WorkBand.NONE
+    val fixed = row.time != null && !boundary
+    val accent = if (row.conflict) work.conflict else colors.primary
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 50.dp)
+        Modifier.fillMaxWidth()
+            .then(if (boundary) Modifier.heightIn(min = 27.dp) else Modifier.clickable(onClick = onClick).heightIn(min = 48.dp))
             .drawBehind {
-                val x = 100.dp.toPx()
-                drawLine(colors.outlineVariant, Offset(x, if (first) center.y else 0f), Offset(x, if (last) center.y else size.height), 1.5.dp.toPx())
+                val x = 94.dp.toPx()
                 val at = Offset(x, center.y)
-                drawCircle(colors.surface, 6.dp.toPx(), at)
-                if (fixed) drawCircle(colors.primary, 3.5.dp.toPx(), at)
-                else drawCircle(colors.primary, 3.dp.toPx(), at, style = Stroke(1.4.dp.toPx()))
-            }.padding(start = 6.dp, end = 16.dp, top = 5.dp, bottom = 5.dp),
+                if (shaded) {
+                    drawLine(work.band, Offset(x, if (start) center.y else 0f), Offset(x, if (end) center.y else size.height), 18.dp.toPx())
+                    if (boundary) drawCircle(work.band, 9.dp.toPx(), at)
+                }
+                drawLine(
+                    if (shaded) colors.outline else colors.outlineVariant,
+                    Offset(x, if (first) center.y else 0f), Offset(x, if (last) center.y else size.height), 1.5.dp.toPx(),
+                )
+                if (boundary) {
+                    drawLine(colors.onSurfaceVariant, Offset(x - 4.dp.toPx(), center.y), Offset(x + 4.dp.toPx(), center.y), 1.5.dp.toPx())
+                } else {
+                    drawCircle(colors.surface, 5.5.dp.toPx(), at)
+                    if (fixed) drawCircle(accent, 3.6.dp.toPx(), at)
+                    else drawCircle(accent, 3.3.dp.toPx(), at, style = Stroke(1.5.dp.toPx()))
+                }
+            }.padding(horizontal = 4.dp).padding(end = 15.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            row.time ?: row.flexibleLabel, Modifier.width(78.dp), textAlign = TextAlign.End,
+            row.time ?: row.flexibleLabel, Modifier.width(72.dp), textAlign = TextAlign.End,
             style = if (fixed) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
-            color = if (fixed) colors.primary else colors.onSurfaceVariant,
+            color = if (fixed) accent else colors.onSurfaceVariant,
         )
-        Spacer(Modifier.width(30.dp))
-        Text(row.glyph, Modifier.width(26.dp), style = MaterialTheme.typography.bodyMedium)
-        Text(row.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-        row.rating?.let {
-            Text(it, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodyMedium)
-            if (row.status == null) Spacer(Modifier.width(24.dp))
+        Spacer(Modifier.width(36.dp))
+        if (boundary) {
+            if (start) Text("Work hours", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+        } else {
+            Text(row.glyph, Modifier.width(27.dp), fontSize = 15.sp)
+            Text(row.title, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 19.sp)
+            row.end?.let { Text("until $it", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant) }
+            row.status?.let { Text(it, Modifier.padding(start = 6.dp), color = colors.primary, fontWeight = FontWeight.Bold) }
         }
-        row.status?.let { Text(it, Modifier.padding(start = 8.dp), color = colors.primary, fontWeight = FontWeight.Bold) }
     }
 }
 
-private fun minuteOf(time: String?) = time?.toTime()?.let { it.hour * 60 + it.minute }
+internal fun minuteOf(time: String?) = time?.toTime()?.let { it.hour * 60 + it.minute }
 
 private val Slot.minute get() = when (this) { Slot.MORNING -> 9 * 60; Slot.AFTERNOON -> 13 * 60; Slot.EVENING -> 18 * 60; Slot.ALLDAY -> 12 * 60 }
 
