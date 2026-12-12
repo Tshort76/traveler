@@ -38,7 +38,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.Icons
-import androidx.compose.foundation.background
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -90,6 +89,7 @@ import dev.tlong.traveler.domain.stay
 import dev.tlong.traveler.domain.toDate
 import dev.tlong.traveler.domain.toTime
 import dev.tlong.traveler.domain.weekdayShort
+import dev.tlong.traveler.domain.zone
 import dev.tlong.traveler.domain.weeks
 import dev.tlong.traveler.domain.withNights
 import dev.tlong.traveler.domain.workHoursOn
@@ -214,7 +214,8 @@ private fun ItineraryTab(trip: Trip, stay: Stay, work: WorkPlan, onDay: (String)
     val own = remember(trip, stay.id) { trip.datesOf(stay) }
     val leaving = stay.departDate.takeIf { it !in own && it in trip.dates() }
     val dates = own + listOfNotNull(leaving)
-    val today = LocalDate.now()
+    val today = LocalDate.now(stay.zone)
+    val weather = rememberStayWeather(stay, dates, today)
     // While the stay is under way its past days fold into one row, so the list opens at today.
     val past = if (today in dates) dates.filter { it < today } else emptyList()
     var showPast by rememberSaveable(stay.id) { mutableStateOf(false) }
@@ -231,13 +232,13 @@ private fun ItineraryTab(trip: Trip, stay: Stay, work: WorkPlan, onDay: (String)
             if (groups.size > 1) item("w$w") {
                 SectionTitle("Week ${w + 1} · ${week.first().shortLabel()} – ${week.last().shortLabel()}", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
-            items(shown, key = { it.toString() }) { d -> ItineraryDay(trip, stay, work, d, d == today, leaving = d == leaving, onClick = { onDay(d.toString()) }, onActivity = onActivity) }
+            items(shown, key = { it.toString() }) { d -> ItineraryDay(trip, stay, work, weather, d, d == today, leaving = d == leaving, onClick = { onDay(d.toString()) }, onActivity = onActivity) }
         }
     }
 }
 
 @Composable
-private fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, date: LocalDate, isToday: Boolean, leaving: Boolean, onClick: () -> Unit, onActivity: (ActivityTarget) -> Unit) {
+internal fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, weather: StayWeather, date: LocalDate, isToday: Boolean, leaving: Boolean, onClick: () -> Unit, onActivity: (ActivityTarget) -> Unit) {
     val day = trip.day(date.toString())
     val kind = DayKind.of(day?.kind)
     val blocks = if (leaving) emptyList() else workPlan.blocksOn(date.toString(), workHoursOn(stay, date))
@@ -246,14 +247,20 @@ private fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, date: Local
     val colors = MaterialTheme.colorScheme
     Column {
         Row(
-            Modifier.fillMaxWidth().background(if (isToday) colors.primaryContainer else colors.surfaceContainerHigh)
-                .clickable(onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 18.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp)
+                .padding(horizontal = 18.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(date.label() + if (isToday) " · Today" else "", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            (work ?: kind.label.takeIf { kind != DayKind.PLAN })?.let {
-                Text(it, style = MaterialTheme.typography.labelMedium, color = colors.primary)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    (if (isToday) "Today · " else "") + date.label(),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.primary,
+                )
+                (work ?: kind.label.takeIf { kind != DayKind.PLAN })?.let {
+                    Text(it, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                }
             }
+            DayWeather(weather, date, stay.climate)
             Text("›", style = MaterialTheme.typography.titleLarge, color = colors.onSurfaceVariant)
         }
         rows.forEachIndexed { i, row ->
@@ -261,6 +268,7 @@ private fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, date: Local
                 if (row.activityId == null) onClick() else onActivity(ActivityTarget(row.activityId, row.visitId))
             }
         }
+        HorizontalDivider(Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
     }
 }
 

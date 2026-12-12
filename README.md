@@ -55,6 +55,8 @@ flowchart LR
 </tr>
 </table>
 
+Tap **Traveler** on the overview to return to All trips. In a stay’s itinerary, tap a date to open the day. **Typical** shows seasonal conditions. For destinations with coordinates and dates within the next 16 days, tap **Forecast** and confirm to get daily highs, lows and precipitation chances from [Open-Meteo](https://open-meteo.com/). Traveler sends rounded coordinates and caches the forecast for 12 hours. Tap the forecast to refresh.
+
 Tap an activity in the itinerary, the activity list or the day calendar to see its details, open Maps or mark the selected visit done. Tap its date to change the day, time or duration, or to unschedule it. For a confirmed visit the same row opens the reservation. Editing a record in Traveler does not contact the venue.
 
 Use **Schedule → Repeat during stay** to make a visit on each selected weekday from the start date through the stay. For an activity already on the calendar, use **⋮ → Add another visit**. Each visit can have its own time, duration, completion and reservation. The visit selector switches between them.

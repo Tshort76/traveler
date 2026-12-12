@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
@@ -169,8 +168,14 @@ private fun Overview(session: TripSession, navigator: Navigator, initialTab: Int
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (tab == 0) "Traveler" else trip.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = navigator::trips) { Icon(Icons.AutoMirrored.Filled.List, "All trips") } },
+                title = {
+                    Box(
+                        Modifier.clickable(onClickLabel = "All trips", onClick = navigator::trips).heightIn(min = 48.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(if (tab == 0) "Traveler" else trip.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                },
                 actions = {
                     SaveIndicator(saveState, session::retrySave)
                     Box {

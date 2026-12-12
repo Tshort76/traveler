@@ -303,7 +303,7 @@ fun ClimateLabel(c: Climate, modifier: Modifier = Modifier) {
 private val fahrenheitCountries = setOf("US", "LR", "MM", "BS", "BZ", "KY", "PW")
 
 /** Whole degrees, Fahrenheit where the phone's region uses it. The file is always Celsius. */
-private fun degrees(celsius: Double): String {
+internal fun degrees(celsius: Double): String {
     val f = Locale.getDefault().country in fahrenheitCountries
     return "${(if (f) celsius * 9 / 5 + 32 else celsius).roundToInt()}°"
 }
