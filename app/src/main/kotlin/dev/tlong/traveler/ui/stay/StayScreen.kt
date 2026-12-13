@@ -96,7 +96,6 @@ import dev.tlong.traveler.domain.dates
 import dev.tlong.traveler.domain.datesOf
 import dev.tlong.traveler.domain.day
 import dev.tlong.traveler.domain.departDate
-import dev.tlong.traveler.domain.isBooked
 import dev.tlong.traveler.domain.visitMinutes
 import dev.tlong.traveler.domain.shortLabel
 import dev.tlong.traveler.domain.stay
@@ -119,6 +118,7 @@ import androidx.compose.ui.graphics.Color
 import dev.tlong.traveler.model.Slot
 import dev.tlong.traveler.model.Stay
 import dev.tlong.traveler.model.Trip
+import dev.tlong.traveler.domain.isBooked
 import dev.tlong.traveler.ui.Navigator
 import dev.tlong.traveler.ui.activity.OverlayHost
 import dev.tlong.traveler.ui.activity.Overlays
@@ -301,6 +301,44 @@ internal fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, weather: S
 
 internal enum class Ticket { NEEDED, BOOKED }
 
+// An open visit takes precedence over a confirmed visit to the same activity.
+internal fun Trip.activityTickets(): Map<String, Ticket> {
+    val visits = days.flatMap { it.plan }.groupBy { it.activityId }
+    val linked = commitments.associateBy { it.visitId }
+    return buildMap {
+        for (a in activities) {
+            val plans = visits[a.id].orEmpty()
+            if (plans.isEmpty()) {
+                a.ticket(false, false, false)?.let { put(a.id, it) }
+            }
+            for (visit in plans) {
+                val reservation = linked[visit.id]
+                val ticket = a.ticket(reservation?.isBooked == true, reservation?.kind == "booking",
+                    ItemStatus.of(visit.status) != ItemStatus.PROPOSED) ?: continue
+                put(a.id, ticket)
+                if (ticket == Ticket.NEEDED) break
+            }
+        }
+    }
+}
+
+internal fun Activity.ticket(booked: Boolean, hasReservation: Boolean, inactive: Boolean): Ticket? = when {
+    booking?.isOnSite == true || (booking == null && !hasReservation) -> null
+    booked -> Ticket.BOOKED
+    isWontDo || inactive -> null
+    else -> Ticket.NEEDED
+}
+
+@Composable
+private fun TicketBadge(ticket: Ticket) {
+    Box(Modifier.padding(start = 4.dp).size(20.dp)) {
+        Image(painterResource(R.drawable.ticket), null, Modifier.matchParentSize())
+        if (ticket == Ticket.BOOKED) {
+            Image(painterResource(R.drawable.ticket_check), null, Modifier.matchParentSize())
+        }
+    }
+}
+
 internal data class ItineraryRow(
     val time: String?,
     val glyph: String,
@@ -359,13 +397,7 @@ internal fun itineraryRows(trip: Trip, stay: Stay, date: LocalDate, leaving: Boo
         val time = linked[item.id]?.start ?: item.time
         val reservation = linked[item.id]
         val booked = reservation?.isBooked == true
-        val ticket = when {
-            a.booking?.isOnSite == true -> null
-            a.booking == null && reservation?.kind != "booking" -> null
-            booked -> Ticket.BOOKED
-            a.isWontDo || item.status == ItemStatus.SKIPPED.key -> null
-            else -> Ticket.NEEDED
-        }
+        val ticket = a.ticket(booked, reservation?.kind == "booking", item.status == ItemStatus.SKIPPED.key)
         val title = marked(a.name, null, ticket = false, booked = booked && ticket == null)
         rows += ItineraryRow(
             time, a.categoryTag ?: "•", title, slot.label, a.id, ticket = ticket, status = status, slot = slot,
@@ -428,14 +460,7 @@ private fun TimelineRow(
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(row.title, Modifier.weight(1f, fill = false), fontSize = 15.sp, lineHeight = 19.sp)
-                    row.ticket?.let { ticket ->
-                        Box(Modifier.padding(start = 4.dp).size(20.dp)) {
-                            Image(painterResource(R.drawable.ticket), null, Modifier.matchParentSize())
-                            if (ticket == Ticket.BOOKED) {
-                                Image(painterResource(R.drawable.ticket_check), null, Modifier.matchParentSize())
-                            }
-                        }
-                    }
+                    row.ticket?.let { TicketBadge(it) }
                 }
                 if (suggestion != null) TextButton(onClick = onMove) { Text("Move to $suggestion →") }
             }
@@ -463,6 +488,7 @@ private fun PoolTab(trip: Trip, pool: List<Activity>, overlays: Overlays, select
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var order by rememberSaveable { mutableStateOf(PoolOrder.TYPE) }
     val scheduled = remember(trip) { trip.days.flatMap { d -> d.plan.map { it.activityId to d.date } }.groupBy({ it.first }, { it.second }) }
+    val tickets = remember(trip) { trip.activityTickets() }
     val done = remember(trip) { Edits.doneIds(trip) }
     val tagOptions = remember(pool) {
         pool.map { it.categoryTag.orEmpty() }.distinct().map { it to categoryLabel(it) }.sortedBy { it.second.substringAfter(" ") }
@@ -510,7 +536,7 @@ private fun PoolTab(trip: Trip, pool: List<Activity>, overlays: Overlays, select
                 title?.let { item("h-$it") { SectionTitle(it, Modifier.padding(top = 12.dp)) } }
                 items(members, key = { it.id }) { a ->
                     val add = { overlays.place = PlaceRequest(a.id, null, null, null) }
-                    PoolRow(a, scheduled[a.id].orEmpty(), trip.isBooked(a), a.id in done, showTag = title == null, picked = selection?.let { a.id in it },
+                    PoolRow(a, scheduled[a.id].orEmpty(), trip.isBooked(a), a.id in done, tickets[a.id], showTag = title == null, picked = selection?.let { a.id in it },
                         onOpen = { if (selection != null) onPick(a.id) else overlays.detail = ActivityTarget(a.id) }, onPick = { onPick(a.id) }, onAdd = add)
                 }
             }
@@ -624,17 +650,21 @@ private fun FilterChoices(content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PoolRow(a: Activity, plannedOn: List<String>, booked: Boolean, done: Boolean, showTag: Boolean, picked: Boolean?, onOpen: () -> Unit, onPick: () -> Unit, onAdd: () -> Unit) {
+private fun PoolRow(a: Activity, plannedOn: List<String>, booked: Boolean, done: Boolean, ticket: Ticket?, showTag: Boolean, picked: Boolean?, onOpen: () -> Unit, onPick: () -> Unit, onAdd: () -> Unit) {
     // A list row, not a card: the details line says where it is planned, then the facts. One you won't do is dimmed.
     val planned = plannedOn.mapNotNull { it.toDate()?.let { d -> "${d.weekdayShort()} ${d.dayOfMonth}" } }
     val details = listOfNotNull(planned.takeIf { it.isNotEmpty() }?.let { "🗓️ " + it.joinToString(", ") }, a.factsLine().ifEmpty { null }, "Day trip".takeIf { a.dayTrip }, "Yours".takeIf { a.isCustom })
     Column {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).combinedClickable(onClick = onOpen, onLongClick = onPick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                // Done reads like booked: a ✓ and green.
                 val muted = MaterialTheme.colorScheme.onSurfaceVariant
-                Text(listOfNotNull(a.categoryTag.takeIf { showTag }, a.marked(booked, done)).joinToString("  "), style = MaterialTheme.typography.titleSmall,
-                    color = if (a.isWontDo) muted else bookedColor(booked || done))
+                val name = marked(a.name, a.stars, ticket = false, booked = booked && ticket == null, wontDo = a.isWontDo, done = done)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(listOfNotNull(a.categoryTag.takeIf { showTag }, name).joinToString("  "),
+                        Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall,
+                        color = if (a.isWontDo) muted else bookedColor(done || (booked && ticket == null)))
+                    ticket?.let { TicketBadge(it) }
+                }
                 a.short?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (a.isWontDo) muted else Color.Unspecified) }
                 if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

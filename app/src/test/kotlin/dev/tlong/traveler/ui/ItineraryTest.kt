@@ -6,6 +6,8 @@ import dev.tlong.traveler.domain.departDate
 import dev.tlong.traveler.domain.stay
 import dev.tlong.traveler.ui.stay.itineraryRows
 import dev.tlong.traveler.ui.stay.ItineraryRow
+import dev.tlong.traveler.ui.stay.activityTickets
+import dev.tlong.traveler.ui.stay.ticket
 import dev.tlong.traveler.ui.stay.Ticket
 import dev.tlong.traveler.ui.stay.WorkBand
 import dev.tlong.traveler.ui.stay.workTimeline
@@ -19,6 +21,39 @@ import org.junit.Test
 class ItineraryTest {
     private val trip = Fixtures.trip("demo.trip.json")
     private val stay = trip.stay("palermo")!!
+
+    @Test
+    fun `activities show a needed ticket for unplanned ideas and outstanding repeat visits`() {
+        val dinner = trip.commitments.single { it.activityId == "don-julio" }
+        val days = trip.days.map { day ->
+            val visit = day.plan.singleOrNull { it.id == dinner.visitId }
+            if (visit == null) day else day.copy(plan = day.plan + visit.copy(id = "second-dinner", status = "proposed"))
+        }
+        assertEquals(Ticket.BOOKED, trip.activityTickets()["don-julio"])
+        assertEquals(Ticket.NEEDED, trip.copy(days = days).activityTickets()["don-julio"])
+        assertEquals(Ticket.NEEDED, trip.copy(days = emptyList(), commitments = emptyList()).activityTickets()["teatro-colon"])
+    }
+
+    @Test
+    fun `linked open reservation alone is enough to show the ticket`() {
+        val edited = trip.copy(
+            activities = trip.activities.map { it.copy(booking = null) },
+            commitments = trip.commitments.map { it.copy(booked = false) },
+        )
+        assertEquals(Ticket.NEEDED, edited.activityTickets()["don-julio"])
+    }
+
+    @Test
+    fun `activities retain confirmed tickets and omit onsite or inactive requests`() {
+        val tour = trip.activities.single { it.id == "teatro-colon" }
+        val onsite = trip.activities.single { it.id == "punta-loma" }
+        assertEquals(Ticket.NEEDED, tour.ticket(false, false, false))
+        assertEquals(Ticket.BOOKED, tour.ticket(true, true, false))
+        assertEquals(Ticket.BOOKED, tour.ticket(true, true, true))
+        assertEquals(null, tour.ticket(false, false, true))
+        assertEquals(null, onsite.ticket(false, false, false))
+        assertEquals(null, tour.copy(booking = null).ticket(false, false, false))
+    }
 
     @Test
     fun `overnight arrival precedes flexible plans without assigning them a time or booking`() {
