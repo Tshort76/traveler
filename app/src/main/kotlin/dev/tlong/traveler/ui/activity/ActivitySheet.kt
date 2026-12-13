@@ -1,5 +1,6 @@
 package dev.tlong.traveler.ui.activity
 
+import dev.tlong.traveler.ui.common.TicketIcon
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.IconButton
@@ -62,7 +63,6 @@ import dev.tlong.traveler.domain.calendarEntry
 import dev.tlong.traveler.domain.reservation
 import dev.tlong.traveler.domain.visitMinutes
 import dev.tlong.traveler.ui.common.addToCalendar
-import dev.tlong.traveler.ui.common.marked
 import dev.tlong.traveler.model.Duration
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.FilledTonalButton
@@ -128,7 +128,7 @@ fun ActivitySheet(
             var more by remember { mutableStateOf(false) }
             // Secondary actions live behind ⋮ so the sheet reads as the activity, not a form.
             Row(verticalAlignment = Alignment.Top) {
-                Text(listOfNotNull(a.categoryTag, marked(a.name, null, false, booked)).joinToString("  "), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                Text(listOfNotNull(a.categoryTag, a.name).joinToString("  "), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 Box {
                     IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, "More for ${a.name}") }
                     DropdownMenu(more, onDismissRequest = { more = false }) {
@@ -191,7 +191,8 @@ fun ActivitySheet(
                 onClick = { if (booked) onBook(a, visit) else onPlace(a, visit) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MaterialTheme.shapes.medium,
             ) {
-                val glyph = if (booked) "🎟️ " else if (visit != null) "🗓️ " else ""
+                if (booked) TicketIcon(booked = true, modifier = Modifier.padding(end = 6.dp))
+                val glyph = if (!booked && visit != null) "🗓️ " else ""
                 Text(glyph + listOfNotNull(whenLabel, durationLabel(duration)).joinToString("  ·  "), Modifier.weight(1f))
                 Text("›", style = MaterialTheme.typography.titleLarge)
             }
@@ -199,7 +200,10 @@ fun ActivitySheet(
                 val facts = listOfNotNull(record.ref, record.price?.label()).joinToString(" · ")
                 if (facts.isNotBlank()) Text(facts, style = MaterialTheme.typography.bodyMedium)
             } else if (record != null || a.booking?.isOnSite == false) {
-                TextButton(onClick = { onBook(a, visit) }) { Text("🎟️  Record reservation") }
+                TextButton(onClick = { onBook(a, visit) }) {
+                    TicketIcon(modifier = Modifier.padding(end = 6.dp))
+                    Text("Record reservation")
+                }
             }
             val hasPlace = a.place != null || !a.isCustom
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

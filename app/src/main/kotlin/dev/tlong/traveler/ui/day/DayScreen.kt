@@ -1,5 +1,6 @@
 package dev.tlong.traveler.ui.day
 
+import dev.tlong.traveler.ui.common.TicketText
 import dev.tlong.traveler.domain.categoryTag
 import dev.tlong.traveler.ui.common.bookedColor
 import androidx.compose.ui.platform.LocalDensity
@@ -656,7 +657,7 @@ private fun PickRow(trip: Trip, f: SlotFit, onClick: () -> Unit) {
     val done = f.reason == "done"
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(vertical = 8.dp)) {
-        Text(listOfNotNull(a.categoryTag, a.marked(booked, done)).joinToString("  "), style = MaterialTheme.typography.titleSmall,
+        TicketText(listOfNotNull(a.categoryTag, a.marked(booked, done)).joinToString("  "), booked = booked, style = MaterialTheme.typography.titleSmall,
             color = if (a.isWontDo) muted else bookedColor(booked || done))
         // Why it doesn't fit, when it doesn't; otherwise what it is.
         val line = f.reason?.takeIf { !done } ?: listOfNotNull(a.short, a.factsLine().ifEmpty { null }).joinToString(" · ")

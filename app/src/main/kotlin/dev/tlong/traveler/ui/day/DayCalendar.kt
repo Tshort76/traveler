@@ -1,5 +1,6 @@
 package dev.tlong.traveler.ui.day
 
+import dev.tlong.traveler.ui.common.TicketText
 import dev.tlong.traveler.ui.common.bookedColor
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -244,7 +245,7 @@ private fun Block(e: CalEntry, lifted: Boolean, modifier: Modifier, onTap: () ->
             if (!loose) Box(Modifier.width(4.dp).fillMaxSize().background(bar))
             Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(e.title, style = MaterialTheme.typography.titleSmall, color = bookedColor(e.booked), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    TicketText(e.title, booked = e.booked, style = MaterialTheme.typography.titleSmall, color = bookedColor(e.booked), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     e.pill?.let { Pill(it, Modifier.padding(start = 6.dp), container = c.surfaceVariant, content = c.onSurfaceVariant) }
                 }
                 Text(e.detail, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

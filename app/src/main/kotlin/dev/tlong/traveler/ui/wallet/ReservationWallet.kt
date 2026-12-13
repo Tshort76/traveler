@@ -1,5 +1,7 @@
 package dev.tlong.traveler.ui.wallet
 
+import dev.tlong.traveler.ui.common.TicketText
+import dev.tlong.traveler.ui.common.TicketIcon
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -115,7 +117,7 @@ fun ReservationWallet(trip: Trip, initialDate: String?, onDismiss: () -> Unit) {
                                     Text(listOfNotNull(b.date?.let(::dayName), b.time).joinToString(" · "),
                                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                                 }
-                                Text(if (b == null) "Other tickets" else "${b.glyph()} ${b.title}", style = MaterialTheme.typography.titleMedium)
+                                TicketText(if (b == null) "Other tickets" else "${b.glyph()} ${b.title}", booked = b?.booked == true, style = MaterialTheme.typography.titleMedium)
                             }
                             if (b != null) IconButton(onClick = { pick(b.ticketKey) }, enabled = !busy) {
                                 Icon(Icons.Default.Add, "Attach to ${b.title}")
@@ -136,7 +138,7 @@ fun ReservationWallet(trip: Trip, initialDate: String?, onDismiss: () -> Unit) {
                                 Modifier.fillMaxWidth().clickable { viewing = ticket.file.name }.heightIn(min = 48.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(if (ticket.pdf) "📄" else "🎟️")
+                                if (ticket.pdf) Text("📄") else TicketIcon()
                                 Text(ticket.name, modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
                                     maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.primary)
                                 Text("›", style = MaterialTheme.typography.titleLarge)

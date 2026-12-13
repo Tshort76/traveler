@@ -333,7 +333,7 @@ fun marked(name: String, stars: Int?, ticket: Boolean, booked: Boolean, wontDo: 
 }
 
 fun Activity.marked(booked: Boolean, done: Boolean = false, showRating: Boolean = true) =
-    marked(name, stars, booking != null && !booking.isOnSite, booked, isWontDo, done, showRating)
+    marked(name, stars, booking?.isOnSite == false, booked && booking?.isOnSite != false, isWontDo, done, showRating)
 
 /** Green for a booked item's name, otherwise [otherwise]. */
 @Composable

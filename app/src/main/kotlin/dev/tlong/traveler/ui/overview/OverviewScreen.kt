@@ -1,5 +1,6 @@
 package dev.tlong.traveler.ui.overview
 
+import dev.tlong.traveler.ui.common.TicketText
 import dev.tlong.traveler.ui.common.EarlierRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
@@ -482,7 +483,7 @@ private fun BookingTally(group: Bookable.Group, booked: Int, planned: Int, onCli
             .semantics(mergeDescendants = true) { contentDescription = "${group.label}: $booked of $planned booked" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
     ) {
-        Text(group.glyph(), style = MaterialTheme.typography.labelMedium)
+        TicketText(group.glyph(), style = MaterialTheme.typography.labelMedium)
         Text(
             if (done) "✓" else "$booked/$planned", style = MaterialTheme.typography.labelMedium,
             color = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -493,7 +494,7 @@ private fun BookingTally(group: Bookable.Group, booked: Int, planned: Int, onCli
 @Composable
 private fun LinkChip(link: Link, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val icon = when (link.kind ?: linkKind(link.url)) { "spreadsheet" -> "📊"; "chat" -> "💬"; "map" -> "🗺️"; "doc" -> "📄"; "booking" -> "🎫"; else -> "🔗" }
-    AssistChip(onClick = onClick, modifier = modifier, label = { Text("$icon ${link.label ?: link.url}", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+    AssistChip(onClick = onClick, modifier = modifier, label = { TicketText("$icon ${link.label ?: link.url}", maxLines = 1, overflow = TextOverflow.Ellipsis) })
 }
 
 @Composable

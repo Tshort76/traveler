@@ -1,5 +1,6 @@
 package dev.tlong.traveler.ui.bookings
 
+import dev.tlong.traveler.ui.common.TicketText
 import dev.tlong.traveler.domain.due
 import dev.tlong.traveler.domain.omittedFromPlan
 import dev.tlong.traveler.domain.calendarEntry
@@ -247,7 +248,7 @@ fun BookingsList(
                     }
                     // Glyphs, like the trip page's row; each says its name to TalkBack.
                     if (types.size > 1) types.forEach { t ->
-                        FilterChip(type == t, onClick = { type = if (type == t) null else t }, label = { Text(t.glyph) },
+                        FilterChip(type == t, onClick = { type = if (type == t) null else t }, label = { TicketText(t.glyph) },
                             modifier = Modifier.semantics { contentDescription = t.label })
                     }
                     TriStateFilter(booked, { when (it) { null -> "Showing booked and not booked"; true -> "Showing booked only"; false -> "Showing unresolved only" } }) { booked = it }
@@ -348,11 +349,11 @@ internal fun BookableRow(
     }
     Column(Modifier.fillMaxWidth().clickable(onClickLabel = if (expanded) "Hide how to book" else "Show how to book", onClick = onToggle).heightIn(min = 48.dp).padding(vertical = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(b.glyph(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(36.dp))
+            TicketText(b.glyph(), booked = b.booked, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(36.dp))
             Column(Modifier.weight(1f)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (b.resolved) Pill("Resolved") else BookByTag(b, today)
-                    Text(marked(b.title, null, false, b.booked), style = MaterialTheme.typography.bodyLarge, color = bookedColor(b.booked), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(marked(b.title, null, false, b.booked && b.glyph() !in setOf("🎟️", "🎫")), style = MaterialTheme.typography.bodyLarge, color = bookedColor(b.booked), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 detailLine(trip, b).takeIf { it.isNotEmpty() }?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -468,7 +469,7 @@ private fun ReservationDialog(trip: Trip, b: Bookable, choice: LodgingChoice?, o
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${b.glyph()} ${b.title}") },
+        title = { TicketText("${b.glyph()} ${b.title}", booked = b.booked) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(

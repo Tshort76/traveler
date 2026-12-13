@@ -1,5 +1,6 @@
 package dev.tlong.traveler.ui.importer
 
+import dev.tlong.traveler.ui.common.TicketText
 import dev.tlong.traveler.domain.categoryTag
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalContext
@@ -367,7 +368,7 @@ fun CheckRow(title: String, detail: String?, checked: Boolean, onChange: (Boolea
     ) {
         Checkbox(checked, onCheckedChange = null)
         Column(Modifier.padding(start = 8.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            TicketText(title, style = MaterialTheme.typography.bodyLarge)
             detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }

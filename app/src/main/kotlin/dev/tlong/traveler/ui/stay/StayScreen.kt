@@ -1,8 +1,6 @@
 package dev.tlong.traveler.ui.stay
 
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
-import dev.tlong.traveler.R
+import dev.tlong.traveler.ui.common.TicketIcon
 import dev.tlong.traveler.ui.common.EarlierRow
 import dev.tlong.traveler.ui.common.FilterList
 import androidx.compose.material3.BadgedBox
@@ -331,12 +329,7 @@ internal fun Activity.ticket(booked: Boolean, hasReservation: Boolean, inactive:
 
 @Composable
 private fun TicketBadge(ticket: Ticket) {
-    Box(Modifier.padding(start = 4.dp).size(20.dp)) {
-        Image(painterResource(R.drawable.ticket), null, Modifier.matchParentSize())
-        if (ticket == Ticket.BOOKED) {
-            Image(painterResource(R.drawable.ticket_check), null, Modifier.matchParentSize())
-        }
-    }
+    TicketIcon(ticket == Ticket.BOOKED, Modifier.padding(start = 4.dp))
 }
 
 internal data class ItineraryRow(

@@ -1,5 +1,6 @@
 package dev.tlong.traveler.ui.overview
 
+import dev.tlong.traveler.ui.common.TicketIcon
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +43,7 @@ fun TripShortcuts(
     val events = remember(trip) { trip.bookables().filter { !it.unplanned && it.group == Bookable.Group.EVENTS } }
     val today = LocalDate.now()
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Shortcut("🎟️", "Events", events.count { it.booked } to events.size, onEvents, due = events.any { it.due(today) })
+        Shortcut(null, "Events", events.count { it.booked } to events.size, onEvents, due = events.any { it.due(today) })
         Shortcut("👛", "Reservation wallet", null, onWallet)
         Kind.entries.forEach { k -> Shortcut(k.glyph(), k.label(), Checklists.tally(checklist, k), { onChecklist(k.ordinal) }) }
         Shortcut("📝", "Notes", null, onNotes)
@@ -51,11 +52,11 @@ fun TripShortcuts(
 
 /** A glyph, and its count when there is something to count; red background and outline while something in it is [due]. */
 @Composable
-private fun Shortcut(glyph: String, label: String, tally: Pair<Int, Int>?, onClick: () -> Unit, due: Boolean = false) {
+private fun Shortcut(glyph: String?, label: String, tally: Pair<Int, Int>?, onClick: () -> Unit, due: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val counted = tally?.takeIf { it.second > 0 }
     val text = buildAnnotatedString {
-        append(glyph)
+        if (glyph != null) append(glyph)
         counted?.let { (done, total) ->
             withStyle(SpanStyle(color = colors.onSurfaceVariant)) {
                 append(if (done == total) " ✓" else " $done/$total")
@@ -64,7 +65,12 @@ private fun Shortcut(glyph: String, label: String, tally: Pair<Int, Int>?, onCli
     }
     AssistChip(
         onClick = onClick,
-        label = { Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
+        label = {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                if (glyph == null) TicketIcon()
+                if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            }
+        },
         colors = if (due) AssistChipDefaults.assistChipColors(containerColor = colors.errorContainer, labelColor = colors.onErrorContainer) else AssistChipDefaults.assistChipColors(),
         border = if (due) BorderStroke(1.dp, colors.error) else AssistChipDefaults.assistChipBorder(enabled = true),
         modifier = Modifier.semantics {
