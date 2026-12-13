@@ -15,7 +15,7 @@ Traveler is a single-user, offline-first Android app (Compose, Material 3). The 
 - One signal per state. The Bookings chip goes red background + red outline when a priority-1 booking is open; no banner, no ⚠, nothing else.
 - No filler: no explanatory body text on a screen that has content, no "tip" sentences under fields, no captions that restate what is visible.
 - Dislikes card-heavy layouts. Homogeneous rows are a list; a card is for heterogeneous content with its own actions.
-- Decided, do not re-raise: the booked mark is `✓` after the name.
+- Itinerary events show a ticket after the name for advance bookings. Overlay the green check on that ticket when booked. Other booked items use `✓` after the name.
 - No screen-reader (TalkBack) work. Do not add `contentDescription`s for it or flag their absence.
 
 ## Design rules (checkable)

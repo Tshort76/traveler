@@ -6,6 +6,7 @@ import dev.tlong.traveler.domain.departDate
 import dev.tlong.traveler.domain.stay
 import dev.tlong.traveler.ui.stay.itineraryRows
 import dev.tlong.traveler.ui.stay.ItineraryRow
+import dev.tlong.traveler.ui.stay.Ticket
 import dev.tlong.traveler.ui.stay.WorkBand
 import dev.tlong.traveler.ui.stay.workTimeline
 import dev.tlong.traveler.domain.WorkBlock
@@ -26,7 +27,14 @@ class ItineraryTest {
         assertEquals("Airport taxi to Palermo", rows[1].title)
         assertEquals("🚕", rows[1].glyph)
         assertEquals(null, rows[1].time)
-        assertTrue(rows.last().title.endsWith("✓"))
+        val dinner = rows.single { it.activityId == "don-julio" }
+        assertEquals(Ticket.BOOKED, dinner.ticket)
+        assertEquals("Don Julio", dinner.title)
+        val unbooked = trip.copy(commitments = trip.commitments.filterNot { it.activityId == "don-julio" })
+        val open = itineraryRows(unbooked, stay, stay.arriveDate, false).single { it.activityId == "don-julio" }
+        assertEquals(Ticket.NEEDED, open.ticket)
+        assertEquals(dinner.title, open.title)
+        assertEquals(null, rows[1].ticket)
     }
 
     @Test

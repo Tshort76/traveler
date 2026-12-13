@@ -1,5 +1,8 @@
 package dev.tlong.traveler.ui.stay
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import dev.tlong.traveler.R
 import dev.tlong.traveler.ui.common.EarlierRow
 import dev.tlong.traveler.ui.common.FilterList
 import androidx.compose.material3.BadgedBox
@@ -296,6 +299,8 @@ internal fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, weather: S
     }
 }
 
+internal enum class Ticket { NEEDED, BOOKED }
+
 internal data class ItineraryRow(
     val time: String?,
     val glyph: String,
@@ -311,6 +316,7 @@ internal data class ItineraryRow(
     val status: String? = null,
     val minute: Int = minuteOf(time) ?: 0,
     val visitId: String? = null,
+    val ticket: Ticket? = null,
 )
 
 /** Order fixed events by local time. Flexible items keep their slot and never display a guessed time. */
@@ -328,13 +334,19 @@ internal fun itineraryRows(trip: Trip, stay: Stay, date: LocalDate, leaving: Boo
     }
     val arrival = arrivals.mapNotNull { minuteOf(it.arrive) }.maxOrNull() ?: 0
     commitments.filter { it !in linked.values && (!leaving || it.stayId == stay.id) }.forEach { c ->
+        val mode = if (c.kind == "booking") modeIn(c.title) else null
+        val ticket = when {
+            c.kind != "booking" || mode != null -> null
+            c.isBooked -> Ticket.BOOKED
+            else -> Ticket.NEEDED
+        }
         val glyph = when (c.kind) {
             "work" -> "💻"
-            "booking" -> modeIn(c.title)?.let(::modeEmoji) ?: "🎟️"
+            "booking" -> mode?.let(::modeEmoji) ?: "📅"
             else -> "📅"
         }
-        val title = marked(c.title, null, ticket = false, booked = c.isBooked)
-        rows += ItineraryRow(c.start, glyph, title, end = c.end, isWork = c.kind == "work", minute = minuteOf(c.start) ?: arrival)
+        val title = marked(c.title, null, ticket = false, booked = c.isBooked && ticket == null)
+        rows += ItineraryRow(c.start, glyph, title, ticket = ticket, end = c.end, isWork = c.kind == "work", minute = minuteOf(c.start) ?: arrival)
     }
     plan.forEach { item ->
         val a = trip.activity(item.activityId) ?: return@forEach
@@ -345,9 +357,18 @@ internal fun itineraryRows(trip: Trip, stay: Stay, date: LocalDate, leaving: Boo
         }
         val slot = Slot.of(item.slot)
         val time = linked[item.id]?.start ?: item.time
-        val title = a.marked(linked[item.id]?.isBooked == true, showRating = false)
+        val reservation = linked[item.id]
+        val booked = reservation?.isBooked == true
+        val ticket = when {
+            a.booking?.isOnSite == true -> null
+            a.booking == null && reservation?.kind != "booking" -> null
+            booked -> Ticket.BOOKED
+            a.isWontDo || item.status == ItemStatus.SKIPPED.key -> null
+            else -> Ticket.NEEDED
+        }
+        val title = marked(a.name, null, ticket = false, booked = booked && ticket == null)
         rows += ItineraryRow(
-            time, a.categoryTag ?: "•", title, slot.label, a.id, status = status, slot = slot,
+            time, a.categoryTag ?: "•", title, slot.label, a.id, ticket = ticket, status = status, slot = slot,
             minute = minuteOf(time) ?: maxOf(arrival, slot.minute), visitId = item.id,
             minutes = item.visitMinutes(a, linked[item.id]), isWork = linked[item.id]?.kind == "work",
         )
@@ -405,7 +426,17 @@ private fun TimelineRow(
         } else {
             Text(row.glyph, Modifier.width(27.dp), fontSize = 15.sp)
             Column(Modifier.weight(1f)) {
-                Text(row.title, fontSize = 15.sp, lineHeight = 19.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(row.title, Modifier.weight(1f, fill = false), fontSize = 15.sp, lineHeight = 19.sp)
+                    row.ticket?.let { ticket ->
+                        Box(Modifier.padding(start = 4.dp).size(20.dp)) {
+                            Image(painterResource(R.drawable.ticket), null, Modifier.matchParentSize())
+                            if (ticket == Ticket.BOOKED) {
+                                Image(painterResource(R.drawable.ticket_check), null, Modifier.matchParentSize())
+                            }
+                        }
+                    }
+                }
                 if (suggestion != null) TextButton(onClick = onMove) { Text("Move to $suggestion →") }
             }
             row.end?.let { Text("until $it", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant) }
