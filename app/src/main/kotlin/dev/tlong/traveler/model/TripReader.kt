@@ -264,6 +264,7 @@ object TripReader {
             if (a.name.isBlank()) errors += "$where: name is empty"
             a.stars?.let { if (it !in 1..3) errors += "$where.stars: must be 1, 2 or 3; got $it" }
             a.confidence?.let { enum(it, Vocab.confidences, "$where.confidence", errors) }
+            a.weatherNeeds.forEach { enum(it, Vocab.weatherNeeds, "$where.weatherNeeds", errors) }
             a.bestTime.forEach { enum(it, Vocab.bestTimes, "$where.bestTime", errors) }
             a.origin?.let { enum(it, Vocab.origins, "$where.origin", errors) }
             a.availability.forEach { w ->

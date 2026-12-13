@@ -1,5 +1,6 @@
 package dev.tlong.traveler.ui.day
 
+import dev.tlong.traveler.domain.categoryTag
 import android.content.Context
 import android.content.Intent
 import android.provider.AlarmClock
@@ -121,7 +122,7 @@ internal fun PrepDay(session: TripSession, trip: Trip, date: LocalDate, navigato
                     SectionTitle("Flexible plans", Modifier.padding(top = 12.dp))
                     flexible.forEach { item ->
                         trip.activity(item.activityId)?.let { a ->
-                            Text(listOfNotNull(a.tag, a.name).joinToString("  "),
+                            Text(listOfNotNull(a.categoryTag, a.name).joinToString("  "),
                                 Modifier.fillMaxWidth().clickable { navigator.day(trip.id, date.toString()) }
                                     .heightIn(min = 48.dp).wrapContentHeight())
                         }

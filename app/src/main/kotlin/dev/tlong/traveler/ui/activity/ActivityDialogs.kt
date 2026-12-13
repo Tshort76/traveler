@@ -51,6 +51,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.tlong.traveler.domain.TAGS
+import dev.tlong.traveler.domain.categoryTag
+import dev.tlong.traveler.model.Vocab
+import dev.tlong.traveler.ui.common.weatherNeedLabel
 import dev.tlong.traveler.domain.day
 import dev.tlong.traveler.domain.Edits
 import dev.tlong.traveler.domain.WorkPlan
@@ -76,14 +80,6 @@ import dev.tlong.traveler.model.Duration
 import dev.tlong.traveler.model.Place
 import dev.tlong.traveler.model.Slot
 import dev.tlong.traveler.model.Trip
-
-/** The category tags and their names, as the prompt lists them. */
-val TAGS = linkedMapOf(
-    "🏛️" to "Architecture", "🌿" to "Nature", "☕" to "Coffee", "🍽️" to "Food", "🎨" to "Art", "🛍️" to "Shopping",
-    "📸" to "Viewpoints", "🏃" to "Runs and hikes", "🧗" to "Climbing", "🚶" to "Walks", "🏡" to "Neighborhoods", "💻" to "Work",
-    "🚗" to "Driving", "🎭" to "Culture", "🌊" to "Water", "🌲" to "Forest", "🏔️" to "Mountains", "📚" to "Books", "🎵" to "Music",
-    "🍸" to "Bars", "💃" to "Dance", "🏊" to "Swimming",
-)
 
 private val timeRe = Regex("^([01]?\\d|2[0-3])[:.h ]?([0-5]\\d)$")
 
@@ -283,7 +279,10 @@ fun EditActivityDialog(activity: Activity, onDismiss: () -> Unit, onSave: (Activ
     var why by remember { mutableStateOf(activity.why.orEmpty()) }
     var place by remember { mutableStateOf(activity.place?.query ?: activity.place?.name.orEmpty()) }
     var minutes by remember { mutableStateOf(activity.duration?.minutes?.toString().orEmpty()) }
-    var tag by remember { mutableStateOf(activity.tag) }
+    var tag by remember { mutableStateOf(activity.categoryTag) }
+    var tagChanged by remember { mutableStateOf(false) }
+    var weatherNeeds by remember { mutableStateOf(activity.weatherNeeds) }
+    var dayTrip by remember { mutableStateOf(activity.dayTrip) }
     var outdoor by remember { mutableStateOf(activity.outdoor) }
 
     fun build(): Activity {
@@ -298,7 +297,8 @@ fun EditActivityDialog(activity: Activity, onDismiss: () -> Unit, onSave: (Activ
         return activity.copy(
             name = name, short = short.ifEmpty { null }, why = why.ifEmpty { null },
             detail = if (detail == activity.detail.joinToString("\n\n")) activity.detail else detail.split(Regex("\\n\\s*\\n")).filter { it.isNotBlank() },
-            place = newPlace, duration = duration, tag = tag, outdoor = outdoor,
+            place = newPlace, duration = duration, tag = if (tagChanged) tag else activity.tag, outdoor = outdoor,
+            weatherNeeds = weatherNeeds, dayTrip = dayTrip,
         )
     }
 
@@ -327,7 +327,19 @@ fun EditActivityDialog(activity: Activity, onDismiss: () -> Unit, onSave: (Activ
                     Text("Setting", style = MaterialTheme.typography.labelLarge)
                     ChoiceChips(listOf("true" to "🌳 Outdoors", "false" to "🏠 Indoors"), outdoor?.toString()) { outdoor = it?.toBoolean() }
                     Text("Category", style = MaterialTheme.typography.labelLarge)
-                    ChoiceChips(TAGS.keys.map { it to it }, tag) { tag = it }
+                    ChoiceChips(TAGS.map { (key, label) -> key to "$key $label" }, tag) {
+                        tag = it
+                        tagChanged = true
+                    }
+                    Text("Weather needs", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Vocab.weatherNeeds.forEach { key ->
+                            FilterChip(key in weatherNeeds, onClick = {
+                                weatherNeeds = if (key in weatherNeeds) weatherNeeds - key else weatherNeeds + key
+                            }, label = { Text(weatherNeedLabel(key)) })
+                        }
+                    }
+                    FilterChip(dayTrip, onClick = { dayTrip = !dayTrip }, label = { Text("Day trip") })
                 }
             }
         }

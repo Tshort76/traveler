@@ -72,6 +72,8 @@ import dev.tlong.traveler.ui.common.starLabel
 import dev.tlong.traveler.ui.overview.UrlDialog
 import dev.tlong.traveler.ui.common.LabeledText
 import dev.tlong.traveler.ui.common.Pill
+import dev.tlong.traveler.domain.categoryTag
+import dev.tlong.traveler.ui.common.weatherNeedLabel
 import dev.tlong.traveler.ui.common.durationLabel
 import dev.tlong.traveler.ui.common.openUrl
 import dev.tlong.traveler.ui.common.rememberOnline
@@ -126,7 +128,7 @@ fun ActivitySheet(
             var more by remember { mutableStateOf(false) }
             // Secondary actions live behind ⋮ so the sheet reads as the activity, not a form.
             Row(verticalAlignment = Alignment.Top) {
-                Text(listOfNotNull(a.tag, marked(a.name, null, false, booked)).joinToString("  "), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                Text(listOfNotNull(a.categoryTag, marked(a.name, null, false, booked)).joinToString("  "), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 Box {
                     IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, "More for ${a.name}") }
                     DropdownMenu(more, onDismissRequest = { more = false }) {
@@ -237,6 +239,7 @@ fun ActivitySheet(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (a.isCustom) Pill("Your entry")
                 if (a.isWontDo) Pill("👎 Won't do") else starLabel(a.stars)?.let { Pill(it) }
+                if (a.dayTrip) Pill("Day trip")
                 a.outdoor?.let { Pill(if (it) "🌳 Outdoors" else "🏠 Indoors") }
                 if (a.booking?.isOnSite == true && !booked) Pill("Pay at the door")
             }
@@ -251,7 +254,10 @@ fun ActivitySheet(
                 a.practical?.transport?.let { "Getting there" to it },
                 a.practical?.booking?.let { "Booking" to it },
                 a.practical?.cost?.let { "Cost" to it },
-                a.practical?.weather?.let { "Weather" to it },
+                listOfNotNull(
+                    a.weatherNeeds.takeIf { it.isNotEmpty() }?.joinToString(", ", transform = ::weatherNeedLabel),
+                    a.practical?.weather,
+                ).takeIf { it.isNotEmpty() }?.let { "Weather" to it.joinToString(" · ") },
                 a.practical?.access?.let { "Access" to it },
                 a.practical?.tips?.let { "Tips" to it },
                 a.place?.address?.let { "Address" to it },

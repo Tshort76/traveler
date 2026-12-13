@@ -118,6 +118,8 @@ Times are local to the place they happen.
 | `place` | | Place | |
 | `duration` | | Duration | `{ "minutes"?, "maxMinutes"?, "includesTravel"?: bool }` — an estimate, not a rule. |
 | `outdoor` | | bool | `true` when it is mostly outside, so weather decides it; `false` when it is mostly indoors. The full check wants it on every activity. |
+| `weatherNeeds` | | enum[] | Conditions that materially affect the outing: `"sunny"`, `"dry"`, `"cool"`. Omit when unspecified. Activities can filter by these needs. Use `practical.weather` for details. |
+| `dayTrip` | | bool | `true` for an out-and-back excursion from the stay. Include round-trip travel in `duration` when feasible. |
 | `bestTime` | | enum[] | Any of `"morning"`, `"afternoon"`, `"evening"`. |
 | `fit`, `effort`, `conditions` | | | Retired: still accepted, ignored by the app. Don't write them. |
 | `hours` | | string | Opening hours as a human sentence, only if verified. |
@@ -130,7 +132,9 @@ Times are local to the place they happen.
 | `origin`, `userEdited`, `userNote` | | | **App-written.** See the rules above. |
 | `userStatus` | | enum | **App-written.** The only value is `"wontdo"`. The traveler is uninterested. Preserve it and avoid suggesting the activity again. Completion belongs to a visit. |
 
-Category tags: 🏛️ architecture · 🌿 nature · ☕ coffee · 🍽️ food · 🎨 art · 🛍️ shopping · 📸 viewpoint · 🏃 run/hike · 🧗 climbing · 🚶 walk · 🏡 neighborhood · 💻 work · 🚗 driving · 🎭 culture · 🌊 water · 🌲 forest · 🏔️ mountains · 📚 books · 🎵 music · 🍸 bar · 💃 dance · 🏊 swimming
+Category tags: 🏛️ architecture · 🌿 nature · ☕ coffee · 🍽️ food · 🎨 art · 🛍️ shopping · 📸 viewpoint · 🥾 hike · 🔁 exercise circuit · 🧗 climbing · 🏡 neighborhood · 💻 work · 🚗 driving · 🎭 culture · 🌊 water · 🌲 forest · 📚 books · 🎵 music · 🍸 bar · 💃 dance · 🏊 swimming
+
+Tag sightseeing walks by what they go through, such as architecture, neighborhood or nature. Use hikes for trail outings, including mountain hikes, and circuits for repeatable exercise routes. The app still reads legacy tags and keeps their stored values. Legacy mountain and run/hike tags display under Hikes, and legacy walks appear under Other until assigned a category.
 
 ## Commitment
 

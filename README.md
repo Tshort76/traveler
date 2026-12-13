@@ -46,7 +46,7 @@ flowchart LR
 <tr>
 <td width="50%" valign="top">
 <a href="docs/screenshots/activities.png"><img src="docs/screenshots/activities.png" width="260" alt="Palermo ideas grouped by type with dates and completion marks"></a><br>
-<sub><b>Activities.</b> Your pool of ideas for the stay, including things you have scheduled, completed or ruled out.</sub>
+<sub><b>Activities.</b> Your pool of ideas for the stay, including things you have scheduled, completed or ruled out. Sort by recommendation, type or duration. Combine the Afternoon or Day trips filter with a type or weather need to find an outing.</sub>
 </td>
 <td width="50%" valign="top">
 <a href="docs/screenshots/day.png"><img src="docs/screenshots/day.png" width="260" alt="Daily timeline with flexible suggestions and timed activities around work"></a><br>

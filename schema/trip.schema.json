@@ -718,6 +718,15 @@
         "outdoor": {
           "type": "boolean"
         },
+        "weatherNeeds": {
+          "type": "array",
+          "items": {
+            "enum": ["sunny", "dry", "cool"]
+          }
+        },
+        "dayTrip": {
+          "type": "boolean"
+        },
         "hours": {
           "type": "string"
         },

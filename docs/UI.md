@@ -9,6 +9,7 @@ Traveler is a single-user, offline-first Android app (Compose, Material 3). The 
 - The overview title opens All trips. Keep the extra list icon out of the title bar.
 - Show the tappable night count only on Itinerary. The floating + on Activities adds an activity.
 - Itinerary days share one surface with their events. Use a large green day number, right-aligned weather and an inset divider. Keep flexible and timed events on one continuous line. Shade only the line during work hours and use amber for timed personal events that overlap work. Label seasonal values “Typical”.
+- Activities keep a compact list with a result count, sorting and a filter sheet for category, duration and weather needs.
 - Slim and sleek. Glyphs and small text over labels and sentences, but never at the cost of a 48dp target.
 - Separate pages reached from a compact glyph row (the trip page row `🎫 4/9 · ✅ 3/14 · 🎒 0/16 · 📝` is the model), not cards stacked on the parent.
 - One signal per state. The Bookings chip goes red background + red outline when a priority-1 booking is open; no banner, no ⚠, nothing else.

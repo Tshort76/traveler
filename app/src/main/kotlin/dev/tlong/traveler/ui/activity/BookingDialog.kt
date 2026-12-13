@@ -1,5 +1,6 @@
 package dev.tlong.traveler.ui.activity
 
+import dev.tlong.traveler.domain.categoryTag
 import dev.tlong.traveler.domain.total
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -108,7 +109,7 @@ fun BookingDialog(
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text("None") }, onClick = { linked = null; menu = false })
                         suggestions.forEach { a ->
-                            DropdownMenuItem(text = { Text(listOfNotNull(a.tag, a.name).joinToString("  ")) }, onClick = {
+                            DropdownMenuItem(text = { Text(listOfNotNull(a.categoryTag, a.name).joinToString("  ")) }, onClick = {
                                 linked = a
                                 if (title.isBlank()) title = a.name
                                 menu = false

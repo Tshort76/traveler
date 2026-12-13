@@ -409,3 +409,10 @@ private fun TriStateBox(yes: Boolean?) {
         }
     }
 }
+
+fun weatherNeedLabel(key: String): String = when (key) {
+    "sunny" -> "Sunny"
+    "dry" -> "Dry"
+    "cool" -> "Cool"
+    else -> key
+}

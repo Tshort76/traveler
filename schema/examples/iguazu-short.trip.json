@@ -92,7 +92,7 @@
       "confidence": "check"
     },
     {
-      "id": "circuito-superior", "stayId": "iguazu", "name": "Upper Circuit (Circuito Superior)", "tag": "🚶",
+      "id": "circuito-superior", "stayId": "iguazu", "name": "Upper Circuit (Circuito Superior)", "tag": "🌿",
       "short": "Catwalks along the top of the falls",
       "detail": ["About 1.7 km of level catwalks running along the top edge of a dozen falls, with views down the gorge."],
       "rank": 2,
@@ -221,7 +221,7 @@
       "confidence": "check"
     },
     {
-      "id": "costanera-run", "stayId": "iguazu", "name": "Riverfront run on the Costanera", "tag": "🏃",
+      "id": "costanera-run", "stayId": "iguazu", "name": "Riverfront run on the Costanera", "tag": "🔁",
       "short": "Out-and-back along the Paraná",
       "detail": ["Run from the center down to the riverfront avenue and out to the Hito Tres Fronteras and back, about 5 km."],
       "rank": 8,
@@ -257,7 +257,7 @@
       "confidence": "check"
     },
     {
-      "id": "bosques-palermo-run", "stayId": "bsas-1", "name": "Bosques de Palermo run", "tag": "🏃",
+      "id": "bosques-palermo-run", "stayId": "bsas-1", "name": "Bosques de Palermo run", "tag": "🔁",
       "short": "Loop around the lakes and rose garden",
       "detail": ["Run the loops around the Palermo lakes and the Rosedal; the main route for runners in the city."],
       "rank": 3,

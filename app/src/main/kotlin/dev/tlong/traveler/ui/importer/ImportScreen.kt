@@ -1,5 +1,6 @@
 package dev.tlong.traveler.ui.importer
 
+import dev.tlong.traveler.domain.categoryTag
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalContext
 import dev.tlong.traveler.ui.common.copyToClipboard
@@ -404,7 +405,7 @@ private fun ActivitiesReview(p: PendingImport.Activities, onCancel: () -> Unit, 
     plan.add.groupBy { it.stayId }.forEach { (stayId, list) ->
         SectionTitle("${trip.stay(stayId)?.name ?: stayId} (${list.size})")
         list.forEach { a ->
-            CheckRow(listOfNotNull(a.tag, a.marked(false, false)).joinToString("  "), a.short, checked = a.id !in left) {
+            CheckRow(listOfNotNull(a.categoryTag, a.marked(false, false)).joinToString("  "), a.short, checked = a.id !in left) {
                 left = if (it) left - a.id else left + a.id
             }
         }

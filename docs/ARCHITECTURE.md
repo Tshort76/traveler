@@ -48,7 +48,7 @@ Activity patches resolve idea and visit ids against the selected trip. Upserts a
 
 ## Maps
 
-The app draws no maps of its own. `tools/make_map.py`, run by the `/build-map` skill in Claude Code, turns an exported trip into one KMZ for Google My Maps: an Overview layer and a layer per stay, with hollow ring icons packed in. On the phone, places open in Google Maps through `MapsLinks`, and the day screen's 🧭 opens directions through the day's remaining stops (`MapsLinks.route`, by coordinates).
+The app draws no maps of its own. `tools/make_map.py`, run by the `/build-map` skill in Claude Code, turns an exported trip into one KMZ for Google My Maps: an Overview layer and a layer per stay, with hollow ring icons packed in. On the phone, places open in Google Maps through `MapsLinks`, and the Route tab in day preparation opens directions for its proposed order (`MapsLinks.route`, by coordinates).
 
 ## Tests
 

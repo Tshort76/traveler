@@ -55,8 +55,8 @@ A version 2 export contains the traveler's own changes. For an incremental updat
   - `lodging` is `{name?, status: booked|tentative|undecided, price?, url?, bookDaysBefore?, how?, …}`. Leave out `name` when no hotel is chosen. Its `price` is the nightly rate, `{amount, max?, currency: "USD", unit: "night"}`; the app multiplies it by the nights. `options` and `searched` hold a lodging search's shortlist (see Lodging searches and trip-format.md): `options` is `[{name, url?, type?, room?, area?, price?, rating?: {score, source, outOf?, reviews?}, pro?, con?}]`, best fit first. Keep existing options unless a new search replaces them.
 - **transfers**: `{id, from: stayId, to: stayId, date, mode: flight|train|bus|boat|ferry|car|taxi|hike|other, depart?, arrive?, details?, fromPlace?, toPlace?, booking?: {status: booked|tentative|needed|onsite, ref?, url?, bookDaysBefore?, how?, price?}}`. For a flight, or a bus, train or ferry between towns, give `fromPlace` and `toPlace`: the airports, stations or ports, as `{name, query, lat, lng}`, with an airport's code in its name ("Aeroparque Jorge Newbery (AEP)", "Terminal de Ómnibus Retiro").
   - `mode` is the main vehicle, which the app shows as an icon: `taxi` for a taxi, remis or hired driver, `hike` for a leg on foot. Use `other` only when none fits.
-- **activities**: the pool. Give every stay of three or more days a real pool: its suggested activities plus alternatives for a short morning, a free afternoon and a rainy day. Each activity is:
-  - `{id, stayId, name, tag, short, detail: [paragraphs], why?, rank, stars, outdoor, place?, duration?, bestTime?, hours?, availability?, practical?, checkedOn?, url?, sources?}`
+- **activities**: the pool. Give every stay of three or more days a real pool: its scheduled ideas plus several distinct, unscheduled alternatives across short visits, free afternoons, rainy days and weekend day trips where feasible. For stays of a week or more, aim for at least two credible options for each of those situations. Include outdoor, indoor and repeatable exercise options where they fit the traveler. Let the pool hold the variety and keep the daily plan selective. Each activity is:
+  - `{id, stayId, name, tag, short, detail: [paragraphs], why?, rank, stars, outdoor, weatherNeeds?, dayTrip?, place?, duration?, bestTime?, hours?, availability?, practical?, checkedOn?, url?, sources?}`
   - `name` is a named place or experience ("Jardín de los Picaflores"), never an instruction ("keep plans light").
   - `short` is 10 words or fewer. `why` is one line on why it fits this traveler.
   - `rank`: 1 is the strongest pick in the stay.
@@ -64,6 +64,8 @@ A version 2 export contains the traveler's own changes. For an incremental updat
   - `place`: `{query, lat, lng}`. `query` is what the app's Open in Maps searches, so it must land on one spot: the name Google Maps knows the place by plus the city ("Café Tortoni, Avenida de Mayo, Buenos Aires"), never the activity's title. For a walk, a neighborhood or a route, use where it starts ("Plaza Armenia, Palermo Soho, Buenos Aires"). Always give `lat`/`lng`, looked up for the actual place: the trip's map and the day's directions are drawn from them, which is how the traveler sees what is near what and groups a day. The validator's full check fails without them.
   - `duration`: `{minutes, maxMinutes?, includesTravel?}`.
   - `outdoor`: `true` when it is mostly outside, so weather decides it (a park, a hike, a walking tour, a beach); `false` when it is mostly indoors (a museum, a café, a show). Give it on every activity: it is how the traveler finds an indoor option on a rainy day. Never write `fit`, `effort` or `conditions`.
+  - `weatherNeeds`: use any of `sunny`, `dry`, `cool` when that condition materially improves or enables the outing. Tag each applicable need. Omit when unspecified and put nuances such as wind, heat or closure risk in `practical.weather`.
+  - `dayTrip`: set to `true` for out-and-back excursions away from the stay. Include round-trip travel in the duration and set `includesTravel: true` when you can estimate it.
   - `bestTime`: any of morning, afternoon, evening.
   - `availability`: `[{days?, start?, end?, note?}]`, only when verified.
   - `practical`: `{transport?, booking?, cost?, weather?, access?, tips?}`.
@@ -76,7 +78,9 @@ A version 2 export contains the traveler's own changes. For an incremental updat
   - Give `time` only for fixed-time items.
   - A work, rest or travel day can have an empty plan. Never invent an outing to fill it.
 
-Tags (one emoji per activity): 🏛️ architecture · 🌿 nature · ☕ coffee · 🍽️ food · 🎨 art · 🛍️ shopping · 📸 viewpoint · 🏃 run/hike · 🧗 climbing · 🚶 walk · 🏡 neighborhood · 💻 work · 🚗 driving · 🎭 culture · 🌊 water · 🌲 forest · 🏔️ mountains · 📚 books · 🎵 music · 🍸 bar · 💃 dance · 🏊 swimming
+Tags (one emoji per activity): 🏛️ architecture · 🌿 nature · ☕ coffee · 🍽️ food · 🎨 art · 🛍️ shopping · 📸 viewpoint · 🥾 hike · 🔁 exercise circuit · 🧗 climbing · 🏡 neighborhood · 💻 work · 🚗 driving · 🎭 culture · 🌊 water · 🌲 forest · 📚 books · 🎵 music · 🍸 bar · 💃 dance · 🏊 swimming
+
+Tag sightseeing walks for what they pass through (architecture, neighborhoods, nature, etc.). Tag mountain and other trail hikes 🥾. Use 🔁 for repeatable exercise routes such as a regular run or brisk walk.
 
 ### Quality rules
 

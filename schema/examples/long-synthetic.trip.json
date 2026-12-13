@@ -670,7 +670,7 @@
       "id": "lima-a06",
       "stayId": "lima",
       "name": "Lima sight 6",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 6 in Lima",
       "detail": [
         "Synthetic description for Lima sight 6."
@@ -690,7 +690,7 @@
       "id": "lima-a07",
       "stayId": "lima",
       "name": "Lima sight 7",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 7 in Lima",
       "detail": [
         "Synthetic description for Lima sight 7."
@@ -790,7 +790,7 @@
       "id": "lima-a12",
       "stayId": "lima",
       "name": "Lima sight 12",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 12 in Lima",
       "detail": [
         "Synthetic description for Lima sight 12."
@@ -910,7 +910,7 @@
       "id": "lima-a18",
       "stayId": "lima",
       "name": "Lima sight 18",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 18 in Lima",
       "detail": [
         "Synthetic description for Lima sight 18."
@@ -930,7 +930,7 @@
       "id": "lima-a19",
       "stayId": "lima",
       "name": "Lima sight 19",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 19 in Lima",
       "detail": [
         "Synthetic description for Lima sight 19."
@@ -1090,7 +1090,7 @@
       "id": "cusco-a05",
       "stayId": "cusco",
       "name": "Cusco sight 5",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 5 in Cusco",
       "detail": [
         "Synthetic description for Cusco sight 5."
@@ -1110,7 +1110,7 @@
       "id": "cusco-a06",
       "stayId": "cusco",
       "name": "Cusco sight 6",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 6 in Cusco",
       "detail": [
         "Synthetic description for Cusco sight 6."
@@ -1210,7 +1210,7 @@
       "id": "cusco-a11",
       "stayId": "cusco",
       "name": "Cusco sight 11",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 11 in Cusco",
       "detail": [
         "Synthetic description for Cusco sight 11."
@@ -1330,7 +1330,7 @@
       "id": "cusco-a17",
       "stayId": "cusco",
       "name": "Cusco sight 17",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 17 in Cusco",
       "detail": [
         "Synthetic description for Cusco sight 17."
@@ -1350,7 +1350,7 @@
       "id": "cusco-a18",
       "stayId": "cusco",
       "name": "Cusco sight 18",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 18 in Cusco",
       "detail": [
         "Synthetic description for Cusco sight 18."
@@ -1450,7 +1450,7 @@
       "id": "cusco-a23",
       "stayId": "cusco",
       "name": "Cusco sight 23",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 23 in Cusco",
       "detail": [
         "Synthetic description for Cusco sight 23."
@@ -1570,7 +1570,7 @@
       "id": "arequipa-a04",
       "stayId": "arequipa",
       "name": "Arequipa sight 4",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 4 in Arequipa",
       "detail": [
         "Synthetic description for Arequipa sight 4."
@@ -1590,7 +1590,7 @@
       "id": "arequipa-a05",
       "stayId": "arequipa",
       "name": "Arequipa sight 5",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 5 in Arequipa",
       "detail": [
         "Synthetic description for Arequipa sight 5."
@@ -1690,7 +1690,7 @@
       "id": "arequipa-a10",
       "stayId": "arequipa",
       "name": "Arequipa sight 10",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 10 in Arequipa",
       "detail": [
         "Synthetic description for Arequipa sight 10."
@@ -1810,7 +1810,7 @@
       "id": "arequipa-a16",
       "stayId": "arequipa",
       "name": "Arequipa sight 16",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 16 in Arequipa",
       "detail": [
         "Synthetic description for Arequipa sight 16."
@@ -1830,7 +1830,7 @@
       "id": "arequipa-a17",
       "stayId": "arequipa",
       "name": "Arequipa sight 17",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 17 in Arequipa",
       "detail": [
         "Synthetic description for Arequipa sight 17."
@@ -1930,7 +1930,7 @@
       "id": "arequipa-a22",
       "stayId": "arequipa",
       "name": "Arequipa sight 22",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 22 in Arequipa",
       "detail": [
         "Synthetic description for Arequipa sight 22."
@@ -1990,7 +1990,7 @@
       "id": "la-paz-a03",
       "stayId": "la-paz",
       "name": "La Paz sight 3",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 3 in La Paz",
       "detail": [
         "Synthetic description for La Paz sight 3."
@@ -2010,7 +2010,7 @@
       "id": "la-paz-a04",
       "stayId": "la-paz",
       "name": "La Paz sight 4",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 4 in La Paz",
       "detail": [
         "Synthetic description for La Paz sight 4."
@@ -2110,7 +2110,7 @@
       "id": "la-paz-a09",
       "stayId": "la-paz",
       "name": "La Paz sight 9",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 9 in La Paz",
       "detail": [
         "Synthetic description for La Paz sight 9."
@@ -2230,7 +2230,7 @@
       "id": "la-paz-a15",
       "stayId": "la-paz",
       "name": "La Paz sight 15",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 15 in La Paz",
       "detail": [
         "Synthetic description for La Paz sight 15."
@@ -2250,7 +2250,7 @@
       "id": "la-paz-a16",
       "stayId": "la-paz",
       "name": "La Paz sight 16",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 16 in La Paz",
       "detail": [
         "Synthetic description for La Paz sight 16."
@@ -2350,7 +2350,7 @@
       "id": "la-paz-a21",
       "stayId": "la-paz",
       "name": "La Paz sight 21",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 21 in La Paz",
       "detail": [
         "Synthetic description for La Paz sight 21."
@@ -2390,7 +2390,7 @@
       "id": "santiago-a02",
       "stayId": "santiago",
       "name": "Santiago sight 2",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 2 in Santiago",
       "detail": [
         "Synthetic description for Santiago sight 2."
@@ -2410,7 +2410,7 @@
       "id": "santiago-a03",
       "stayId": "santiago",
       "name": "Santiago sight 3",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 3 in Santiago",
       "detail": [
         "Synthetic description for Santiago sight 3."
@@ -2510,7 +2510,7 @@
       "id": "santiago-a08",
       "stayId": "santiago",
       "name": "Santiago sight 8",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 8 in Santiago",
       "detail": [
         "Synthetic description for Santiago sight 8."
@@ -2630,7 +2630,7 @@
       "id": "santiago-a14",
       "stayId": "santiago",
       "name": "Santiago sight 14",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 14 in Santiago",
       "detail": [
         "Synthetic description for Santiago sight 14."
@@ -2650,7 +2650,7 @@
       "id": "santiago-a15",
       "stayId": "santiago",
       "name": "Santiago sight 15",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 15 in Santiago",
       "detail": [
         "Synthetic description for Santiago sight 15."
@@ -2750,7 +2750,7 @@
       "id": "santiago-a20",
       "stayId": "santiago",
       "name": "Santiago sight 20",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 20 in Santiago",
       "detail": [
         "Synthetic description for Santiago sight 20."
@@ -2870,7 +2870,7 @@
       "id": "valparaiso-a01",
       "stayId": "valparaiso",
       "name": "Valparaíso sight 1",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 1 in Valparaíso",
       "detail": [
         "Synthetic description for Valparaíso sight 1."
@@ -2890,7 +2890,7 @@
       "id": "valparaiso-a02",
       "stayId": "valparaiso",
       "name": "Valparaíso sight 2",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 2 in Valparaíso",
       "detail": [
         "Synthetic description for Valparaíso sight 2."
@@ -2990,7 +2990,7 @@
       "id": "valparaiso-a07",
       "stayId": "valparaiso",
       "name": "Valparaíso sight 7",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 7 in Valparaíso",
       "detail": [
         "Synthetic description for Valparaíso sight 7."
@@ -3110,7 +3110,7 @@
       "id": "valparaiso-a13",
       "stayId": "valparaiso",
       "name": "Valparaíso sight 13",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 13 in Valparaíso",
       "detail": [
         "Synthetic description for Valparaíso sight 13."
@@ -3130,7 +3130,7 @@
       "id": "valparaiso-a14",
       "stayId": "valparaiso",
       "name": "Valparaíso sight 14",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 14 in Valparaíso",
       "detail": [
         "Synthetic description for Valparaíso sight 14."
@@ -3230,7 +3230,7 @@
       "id": "valparaiso-a19",
       "stayId": "valparaiso",
       "name": "Valparaíso sight 19",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 19 in Valparaíso",
       "detail": [
         "Synthetic description for Valparaíso sight 19."
@@ -3270,7 +3270,7 @@
       "id": "mendoza-a01",
       "stayId": "mendoza",
       "name": "Mendoza sight 1",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 1 in Mendoza",
       "detail": [
         "Synthetic description for Mendoza sight 1."
@@ -3370,7 +3370,7 @@
       "id": "mendoza-a06",
       "stayId": "mendoza",
       "name": "Mendoza sight 6",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 6 in Mendoza",
       "detail": [
         "Synthetic description for Mendoza sight 6."
@@ -3490,7 +3490,7 @@
       "id": "mendoza-a12",
       "stayId": "mendoza",
       "name": "Mendoza sight 12",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 12 in Mendoza",
       "detail": [
         "Synthetic description for Mendoza sight 12."
@@ -3510,7 +3510,7 @@
       "id": "mendoza-a13",
       "stayId": "mendoza",
       "name": "Mendoza sight 13",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 13 in Mendoza",
       "detail": [
         "Synthetic description for Mendoza sight 13."
@@ -3610,7 +3610,7 @@
       "id": "mendoza-a18",
       "stayId": "mendoza",
       "name": "Mendoza sight 18",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 18 in Mendoza",
       "detail": [
         "Synthetic description for Mendoza sight 18."
@@ -3810,7 +3810,7 @@
       "id": "bariloche-a05",
       "stayId": "bariloche",
       "name": "Bariloche sight 5",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 5 in Bariloche",
       "detail": [
         "Synthetic description for Bariloche sight 5."
@@ -3930,7 +3930,7 @@
       "id": "bariloche-a11",
       "stayId": "bariloche",
       "name": "Bariloche sight 11",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 11 in Bariloche",
       "detail": [
         "Synthetic description for Bariloche sight 11."
@@ -3950,7 +3950,7 @@
       "id": "bariloche-a12",
       "stayId": "bariloche",
       "name": "Bariloche sight 12",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 12 in Bariloche",
       "detail": [
         "Synthetic description for Bariloche sight 12."
@@ -4050,7 +4050,7 @@
       "id": "bariloche-a17",
       "stayId": "bariloche",
       "name": "Bariloche sight 17",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 17 in Bariloche",
       "detail": [
         "Synthetic description for Bariloche sight 17."
@@ -4170,7 +4170,7 @@
       "id": "bariloche-a23",
       "stayId": "bariloche",
       "name": "Bariloche sight 23",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 23 in Bariloche",
       "detail": [
         "Synthetic description for Bariloche sight 23."
@@ -4190,7 +4190,7 @@
       "id": "bariloche-a24",
       "stayId": "bariloche",
       "name": "Bariloche sight 24",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 24 in Bariloche",
       "detail": [
         "Synthetic description for Bariloche sight 24."
@@ -4330,7 +4330,7 @@
       "id": "buenos-aires-a04",
       "stayId": "buenos-aires",
       "name": "Buenos Aires sight 4",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 4 in Buenos Aires",
       "detail": [
         "Synthetic description for Buenos Aires sight 4."
@@ -4450,7 +4450,7 @@
       "id": "buenos-aires-a10",
       "stayId": "buenos-aires",
       "name": "Buenos Aires sight 10",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 10 in Buenos Aires",
       "detail": [
         "Synthetic description for Buenos Aires sight 10."
@@ -4470,7 +4470,7 @@
       "id": "buenos-aires-a11",
       "stayId": "buenos-aires",
       "name": "Buenos Aires sight 11",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 11 in Buenos Aires",
       "detail": [
         "Synthetic description for Buenos Aires sight 11."
@@ -4570,7 +4570,7 @@
       "id": "buenos-aires-a16",
       "stayId": "buenos-aires",
       "name": "Buenos Aires sight 16",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 16 in Buenos Aires",
       "detail": [
         "Synthetic description for Buenos Aires sight 16."
@@ -4690,7 +4690,7 @@
       "id": "buenos-aires-a22",
       "stayId": "buenos-aires",
       "name": "Buenos Aires sight 22",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 22 in Buenos Aires",
       "detail": [
         "Synthetic description for Buenos Aires sight 22."
@@ -4710,7 +4710,7 @@
       "id": "buenos-aires-a23",
       "stayId": "buenos-aires",
       "name": "Buenos Aires sight 23",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 23 in Buenos Aires",
       "detail": [
         "Synthetic description for Buenos Aires sight 23."
@@ -4810,7 +4810,7 @@
       "id": "montevideo-a03",
       "stayId": "montevideo",
       "name": "Montevideo sight 3",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 3 in Montevideo",
       "detail": [
         "Synthetic description for Montevideo sight 3."
@@ -4930,7 +4930,7 @@
       "id": "montevideo-a09",
       "stayId": "montevideo",
       "name": "Montevideo sight 9",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 9 in Montevideo",
       "detail": [
         "Synthetic description for Montevideo sight 9."
@@ -4950,7 +4950,7 @@
       "id": "montevideo-a10",
       "stayId": "montevideo",
       "name": "Montevideo sight 10",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 10 in Montevideo",
       "detail": [
         "Synthetic description for Montevideo sight 10."
@@ -5050,7 +5050,7 @@
       "id": "montevideo-a15",
       "stayId": "montevideo",
       "name": "Montevideo sight 15",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 15 in Montevideo",
       "detail": [
         "Synthetic description for Montevideo sight 15."
@@ -5170,7 +5170,7 @@
       "id": "montevideo-a21",
       "stayId": "montevideo",
       "name": "Montevideo sight 21",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 21 in Montevideo",
       "detail": [
         "Synthetic description for Montevideo sight 21."
@@ -5190,7 +5190,7 @@
       "id": "montevideo-a22",
       "stayId": "montevideo",
       "name": "Montevideo sight 22",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 22 in Montevideo",
       "detail": [
         "Synthetic description for Montevideo sight 22."
@@ -5230,7 +5230,7 @@
       "id": "florianopolis-a02",
       "stayId": "florianopolis",
       "name": "Florianópolis sight 2",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 2 in Florianópolis",
       "detail": [
         "Synthetic description for Florianópolis sight 2."
@@ -5350,7 +5350,7 @@
       "id": "florianopolis-a08",
       "stayId": "florianopolis",
       "name": "Florianópolis sight 8",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 8 in Florianópolis",
       "detail": [
         "Synthetic description for Florianópolis sight 8."
@@ -5370,7 +5370,7 @@
       "id": "florianopolis-a09",
       "stayId": "florianopolis",
       "name": "Florianópolis sight 9",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 9 in Florianópolis",
       "detail": [
         "Synthetic description for Florianópolis sight 9."
@@ -5470,7 +5470,7 @@
       "id": "florianopolis-a14",
       "stayId": "florianopolis",
       "name": "Florianópolis sight 14",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 14 in Florianópolis",
       "detail": [
         "Synthetic description for Florianópolis sight 14."
@@ -5590,7 +5590,7 @@
       "id": "florianopolis-a20",
       "stayId": "florianopolis",
       "name": "Florianópolis sight 20",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 20 in Florianópolis",
       "detail": [
         "Synthetic description for Florianópolis sight 20."
@@ -5610,7 +5610,7 @@
       "id": "florianopolis-a21",
       "stayId": "florianopolis",
       "name": "Florianópolis sight 21",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 21 in Florianópolis",
       "detail": [
         "Synthetic description for Florianópolis sight 21."
@@ -5690,7 +5690,7 @@
       "id": "sao-paulo-a01",
       "stayId": "sao-paulo",
       "name": "São Paulo sight 1",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 1 in São Paulo",
       "detail": [
         "Synthetic description for São Paulo sight 1."
@@ -5810,7 +5810,7 @@
       "id": "sao-paulo-a07",
       "stayId": "sao-paulo",
       "name": "São Paulo sight 7",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 7 in São Paulo",
       "detail": [
         "Synthetic description for São Paulo sight 7."
@@ -5830,7 +5830,7 @@
       "id": "sao-paulo-a08",
       "stayId": "sao-paulo",
       "name": "São Paulo sight 8",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 8 in São Paulo",
       "detail": [
         "Synthetic description for São Paulo sight 8."
@@ -5930,7 +5930,7 @@
       "id": "sao-paulo-a13",
       "stayId": "sao-paulo",
       "name": "São Paulo sight 13",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 13 in São Paulo",
       "detail": [
         "Synthetic description for São Paulo sight 13."
@@ -6050,7 +6050,7 @@
       "id": "sao-paulo-a19",
       "stayId": "sao-paulo",
       "name": "São Paulo sight 19",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 19 in São Paulo",
       "detail": [
         "Synthetic description for São Paulo sight 19."
@@ -6070,7 +6070,7 @@
       "id": "sao-paulo-a20",
       "stayId": "sao-paulo",
       "name": "São Paulo sight 20",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 20 in São Paulo",
       "detail": [
         "Synthetic description for São Paulo sight 20."
@@ -6250,7 +6250,7 @@
       "id": "rio-a06",
       "stayId": "rio",
       "name": "Rio de Janeiro sight 6",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 6 in Rio de Janeiro",
       "detail": [
         "Synthetic description for Rio de Janeiro sight 6."
@@ -6270,7 +6270,7 @@
       "id": "rio-a07",
       "stayId": "rio",
       "name": "Rio de Janeiro sight 7",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 7 in Rio de Janeiro",
       "detail": [
         "Synthetic description for Rio de Janeiro sight 7."
@@ -6370,7 +6370,7 @@
       "id": "rio-a12",
       "stayId": "rio",
       "name": "Rio de Janeiro sight 12",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 12 in Rio de Janeiro",
       "detail": [
         "Synthetic description for Rio de Janeiro sight 12."
@@ -6490,7 +6490,7 @@
       "id": "rio-a18",
       "stayId": "rio",
       "name": "Rio de Janeiro sight 18",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 18 in Rio de Janeiro",
       "detail": [
         "Synthetic description for Rio de Janeiro sight 18."
@@ -6510,7 +6510,7 @@
       "id": "rio-a19",
       "stayId": "rio",
       "name": "Rio de Janeiro sight 19",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 19 in Rio de Janeiro",
       "detail": [
         "Synthetic description for Rio de Janeiro sight 19."
@@ -6610,7 +6610,7 @@
       "id": "rio-a24",
       "stayId": "rio",
       "name": "Rio de Janeiro sight 24",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 24 in Rio de Janeiro",
       "detail": [
         "Synthetic description for Rio de Janeiro sight 24."
@@ -6730,7 +6730,7 @@
       "id": "lima-2-a05",
       "stayId": "lima-2",
       "name": "Lima sight 5",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 5 in Lima",
       "detail": [
         "Synthetic description for Lima sight 5."
@@ -6750,7 +6750,7 @@
       "id": "lima-2-a06",
       "stayId": "lima-2",
       "name": "Lima sight 6",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 6 in Lima",
       "detail": [
         "Synthetic description for Lima sight 6."
@@ -6850,7 +6850,7 @@
       "id": "lima-2-a11",
       "stayId": "lima-2",
       "name": "Lima sight 11",
-      "tag": "🏔️",
+      "tag": "📚",
       "short": "Placeholder activity 11 in Lima",
       "detail": [
         "Synthetic description for Lima sight 11."
@@ -6970,7 +6970,7 @@
       "id": "lima-2-a17",
       "stayId": "lima-2",
       "name": "Lima sight 17",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Placeholder activity 17 in Lima",
       "detail": [
         "Synthetic description for Lima sight 17."
@@ -6990,7 +6990,7 @@
       "id": "lima-2-a18",
       "stayId": "lima-2",
       "name": "Lima sight 18",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Placeholder activity 18 in Lima",
       "detail": [
         "Synthetic description for Lima sight 18."

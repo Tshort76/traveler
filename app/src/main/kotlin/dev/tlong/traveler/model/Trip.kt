@@ -258,6 +258,8 @@ data class Activity(
     val duration: Duration? = null,
     /** True when it is mostly outside, so weather decides it; false when mostly indoors. */
     val outdoor: Boolean? = null,
+    val weatherNeeds: List<String> = emptyList(),
+    val dayTrip: Boolean = false,
     val bestTime: List<String> = emptyList(),
     val hours: String? = null,
     val availability: List<Window> = emptyList(),
@@ -404,6 +406,7 @@ object Vocab {
     val statuses = ItemStatus.entries.map { it.key }
     val dayKinds = DayKind.entries.map { it.key }
     val confidences = listOf("confirmed", "estimate", "check")
+    val weatherNeeds = listOf("sunny", "dry", "cool")
     val bestTimes = listOf("morning", "afternoon", "evening")
     val transferModes = listOf("flight", "train", "bus", "boat", "ferry", "car", "taxi", "hike", "other")
     val commitmentKinds = listOf("booking", "appointment", "work", "other")

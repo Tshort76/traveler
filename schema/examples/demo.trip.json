@@ -397,7 +397,7 @@
       "id": "bosques-palermo",
       "stayId": "palermo",
       "name": "Bosques de Palermo and Rosedal",
-      "tag": "🏃",
+      "tag": "🌿",
       "short": "Lakes, rose garden and city running paths",
       "detail": [
         "Walk or run the loops around the Palermo lakes and Rosedal."
@@ -448,7 +448,7 @@
       "id": "avenida-alvear",
       "stayId": "palermo",
       "name": "Avenida Alvear and Recoleta walk",
-      "tag": "🚶",
+      "tag": "🏛️",
       "short": "Belle Époque streets and grand architecture",
       "detail": [
         "Walk from the cemetery through Recoleta and along Avenida Alvear, taking in the neighborhood’s grand early-20th-century architecture."
@@ -487,13 +487,14 @@
         "minutes": 45
       },
       "stars": 2,
-      "outdoor": false
+      "outdoor": false,
+      "why": "An indoor option for a quick browse or a rainy afternoon with a book."
     },
     {
       "id": "barrancas-belgrano",
       "stayId": "palermo",
       "name": "Barrancas de Belgrano and Chinatown",
-      "tag": "🚶",
+      "tag": "🏡",
       "short": "Park walk and a different neighborhood",
       "detail": [
         "Walk the landscaped Barrancas and continue into nearby Barrio Chino for a change from the central tourist neighborhoods."
@@ -584,13 +585,16 @@
       },
       "stars": 3,
       "outdoor": true,
-      "userNote": "Go early; it gets hot by noon."
+      "userNote": "Go early; it gets hot by noon.",
+      "weatherNeeds": [
+        "dry"
+      ]
     },
     {
       "id": "puerto-madero",
       "stayId": "san-telmo",
       "name": "Puerto Madero waterfront",
-      "tag": "🚶",
+      "tag": "🏡",
       "short": "Modern waterfront and evening promenade",
       "detail": [
         "Walk the docks and Puente de la Mujer after the ecological reserve, then stay nearby for dinner."
@@ -838,13 +842,16 @@
       "sources": [
         "https://madryn.travel/anp-el-doradillo/",
         "https://madryn.travel/ballenas-landing/"
+      ],
+      "weatherNeeds": [
+        "sunny"
       ]
     },
     {
       "id": "madryn-rambla",
       "stayId": "madryn",
       "name": "Puerto Madryn waterfront rambla",
-      "tag": "🚶",
+      "tag": "🔁",
       "short": "Easy walk along Golfo Nuevo",
       "detail": [
         "Walk the central waterfront between the pier and the southern beaches, stopping wherever the coast looks best."
@@ -1029,7 +1036,7 @@
       "id": "cerro-avanzado",
       "stayId": "madryn",
       "name": "Cerro Avanzado",
-      "tag": "🏃",
+      "tag": "🥾",
       "short": "Patagonian geology and coastal landscape",
       "detail": [
         "Continue beyond Punta Loma toward Cerro Avanzado for a rougher coastal landscape and exposed geology."
@@ -1054,6 +1061,10 @@
       "url": "https://madryn.travel/anp-punta-loma/",
       "sources": [
         "https://madryn.travel/anp-punta-loma/"
+      ],
+      "weatherNeeds": [
+        "dry",
+        "cool"
       ]
     },
     {
@@ -1098,7 +1109,63 @@
         },
         "status": "needed"
       },
-      "url": "https://www.hydrosport.com.ar/"
+      "url": "https://www.hydrosport.com.ar/",
+      "dayTrip": true
+    },
+    {
+      "id": "palermo-exercise-loop",
+      "stayId": "palermo",
+      "name": "Palermo lakes exercise loop",
+      "tag": "🔁",
+      "short": "A repeatable loop for a run or brisk walk",
+      "detail": [
+        "Start in the park, loop around the lakes, and finish back at your starting point. Shorten the loop when you only have a little time."
+      ],
+      "stars": 2,
+      "outdoor": true,
+      "duration": {
+        "minutes": 35,
+        "maxMinutes": 50
+      },
+      "weatherNeeds": [
+        "cool"
+      ],
+      "bestTime": [
+        "morning",
+        "evening"
+      ],
+      "place": {
+        "query": "El Rosedal de Palermo, Buenos Aires",
+        "lat": -34.5717,
+        "lng": -58.417
+      }
+    },
+    {
+      "id": "madryn-waterfront-photo-loop",
+      "stayId": "madryn",
+      "name": "Puerto Madryn waterfront photo outing",
+      "tag": "📸",
+      "short": "Afternoon light on the harbor and waterfront",
+      "detail": [
+        "Start at the waterfront near the pier and walk along the shore, stopping to photograph the harbor and the changing light."
+      ],
+      "stars": 1,
+      "outdoor": true,
+      "duration": {
+        "minutes": 60,
+        "maxMinutes": 90
+      },
+      "weatherNeeds": [
+        "sunny"
+      ],
+      "bestTime": [
+        "afternoon"
+      ],
+      "place": {
+        "query": "Muelle Luis Piedra Buena, Puerto Madryn",
+        "lat": -42.7652,
+        "lng": -65.0301
+      }
     }
   ],
   "commitments": [
@@ -1363,6 +1430,6 @@
   ],
   "validated": {
     "by": "validate_trip.py",
-    "hash": "4dfcef3d0b88ba65"
+    "hash": "2359183b67db0cfe"
   }
 }

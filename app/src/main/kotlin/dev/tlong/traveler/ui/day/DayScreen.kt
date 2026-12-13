@@ -1,5 +1,6 @@
 package dev.tlong.traveler.ui.day
 
+import dev.tlong.traveler.domain.categoryTag
 import dev.tlong.traveler.ui.common.bookedColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
@@ -111,7 +112,7 @@ import dev.tlong.traveler.domain.visitMinutes
 import dev.tlong.traveler.ui.activity.ActivityTarget
 import dev.tlong.traveler.domain.suggestFor
 import dev.tlong.traveler.domain.toDate
-import dev.tlong.traveler.ui.activity.TAGS
+import dev.tlong.traveler.domain.TAGS
 import dev.tlong.traveler.ui.common.SectionTitle
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.PaddingValues
@@ -120,7 +121,6 @@ import dev.tlong.traveler.domain.workHoursOn
 import dev.tlong.traveler.domain.zone
 import dev.tlong.traveler.model.Activity
 import dev.tlong.traveler.model.Commitment
-import dev.tlong.traveler.domain.MapsLinks
 import dev.tlong.traveler.ui.common.openUrl
 import dev.tlong.traveler.model.Day
 import dev.tlong.traveler.model.DayKind
@@ -212,7 +212,7 @@ private fun calendarOf(trip: Trip, day: Day, blocks: List<WorkBlock>): Pair<List
         val status = ItemStatus.of(item.status)
         val pill = when (status) { ItemStatus.DONE -> "✅ Done"; ItemStatus.SKIPPED -> "Skipped"; else -> null }
         val booked = linked[item.id]?.isBooked == true
-        val title = listOfNotNull(a?.tag, a?.marked(booked) ?: "(removed activity)").joinToString(" ")
+        val title = listOfNotNull(a?.categoryTag, a?.marked(booked) ?: "(removed activity)").joinToString(" ")
         val c = linked[item.id]
         val s = minutesOf(c?.start ?: item.time)
         val e = minutesOf(c?.end)?.takeIf { s != null && it > s } ?: s?.let { minOf(it + minutes, END) }
@@ -348,17 +348,6 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
         }
         val bookings = remember(trip, date) { trip.bookablesOn(date) }
         val (entries, range) = remember(trip, day, blocks) { calendarOf(trip, day, blocks) }
-        // The day's route: what is still to do, in the calendar's order, from the stay's lodging.
-        val stops = remember(entries) {
-            entries.sortedBy { it.span.start }.mapNotNull { e ->
-                when (e.kind) {
-                    EntryKind.ACTIVITY -> (e.tag as PlanItem).takeIf { ItemStatus.of(it.status) == ItemStatus.PROPOSED }
-                        ?.let { trip.activity(it.activityId) }?.let { MapsLinks.stop(it.place, it.name, stay?.name) }
-                    EntryKind.BOOKING -> (e.tag as Commitment).let { c -> c.place?.let { MapsLinks.stop(it, c.title, stay?.name) } }
-                    else -> null
-                }
-            }
-        }
         val now = stay?.zone?.let { z -> java.time.ZonedDateTime.now(z).takeIf { it.toLocalDate() == local }?.let { it.hour * 60 + it.minute } }
 
         Column(
@@ -389,15 +378,6 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
                         modifier = Modifier.semantics { contentDescription = "Times are ${shortZone(it, local)}" })
                 }
                 Spacer(Modifier.weight(1f))
-                if (stops.isNotEmpty()) IconButton(onClick = {
-                    val lodging = stay?.lodging?.place?.let { MapsLinks.stop(it, stay.lodging.name ?: "", stay.name) }
-                    scope.launch {
-                        when {
-                            !openUrl(context, MapsLinks.route(lodging, stops)!!) -> snackbar.showSnackbar("No app can open Google Maps")
-                            stops.size > MapsLinks.MAX_STOPS -> snackbar.showSnackbar("Directions cover the first ${MapsLinks.MAX_STOPS} stops")
-                        }
-                    }
-                }) { Text("🧭", style = MaterialTheme.typography.titleLarge) }
                 TextButton(onClick = { showTools = true }) { Text("Plan") }
                 IconButton(onClick = { navigator.tripCalendar(trip.id) }) { Icon(Icons.Default.DateRange, "Trip calendar") }
                 Box {
@@ -629,10 +609,10 @@ private fun PoolPicker(trip: Trip, stayId: String?, date: String, at: AddAt, wor
     var tag by remember { mutableStateOf<String?>(null) }
     var outdoor by remember { mutableStateOf<Boolean?>(null) }
     val here = trip.activities.filter { allStays || it.stayId == stayId }
-    val tags = remember(here) { here.mapNotNull { it.tag }.distinct() }
+    val tags = remember(here) { here.mapNotNull { it.categoryTag }.distinct() }
     val local = date.toDate() ?: return
     val fits = remember(trip, here, at, work, tag, outdoor) {
-        val pool = here.filter { (tag == null || it.tag == tag) && (outdoor == null || it.outdoor == outdoor) }
+        val pool = here.filter { (tag == null || it.categoryTag == tag) && (outdoor == null || it.outdoor == outdoor) }
         suggestFor(trip, pool, local, at.slot, at.time?.toTime(), at.freeMinutes, work).groupBy { it.group }
     }
     val whenLabel = at.time ?: if (at.slot == Slot.ALLDAY) null else at.slot.label.lowercase()
@@ -676,7 +656,7 @@ private fun PickRow(trip: Trip, f: SlotFit, onClick: () -> Unit) {
     val done = f.reason == "done"
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(vertical = 8.dp)) {
-        Text(listOfNotNull(a.tag, a.marked(booked, done)).joinToString("  "), style = MaterialTheme.typography.titleSmall,
+        Text(listOfNotNull(a.categoryTag, a.marked(booked, done)).joinToString("  "), style = MaterialTheme.typography.titleSmall,
             color = if (a.isWontDo) muted else bookedColor(booked || done))
         // Why it doesn't fit, when it doesn't; otherwise what it is.
         val line = f.reason?.takeIf { !done } ?: listOfNotNull(a.short, a.factsLine().ifEmpty { null }).joinToString(" · ")

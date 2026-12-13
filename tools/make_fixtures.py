@@ -86,7 +86,7 @@ CITIES = [  # (id, name, region, lat, lng, tz, nights)
     ("rio", "Rio de Janeiro", "Brazil", -22.9068, -43.1729, "America/Sao_Paulo", 10),
     ("lima-2", "Lima", "Peru", -12.0464, -77.0428, "America/Lima", 3),
 ]
-TAGS = ["🌿", "☕", "🍽️", "🎨", "📸", "🏃", "🚶", "🏛️", "🏡", "🌊", "🎭", "🏔️"]
+TAGS = ["🌿", "☕", "🍽️", "🎨", "📸", "🥾", "🔁", "🏛️", "🏡", "🌊", "🎭", "📚"]
 
 
 def long_trip():

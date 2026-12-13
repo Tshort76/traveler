@@ -1,6 +1,5 @@
 package dev.tlong.traveler.ui.stay
 
-import dev.tlong.traveler.ui.common.TriStateFilter
 import dev.tlong.traveler.ui.common.EarlierRow
 import dev.tlong.traveler.ui.common.FilterList
 import androidx.compose.material3.BadgedBox
@@ -22,7 +21,14 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import dev.tlong.traveler.ui.activity.TAGS
+import dev.tlong.traveler.domain.TAGS
+import dev.tlong.traveler.domain.categoryTag
+import dev.tlong.traveler.domain.ActivityLength
+import dev.tlong.traveler.domain.estimatedMinutes
+import dev.tlong.traveler.model.Vocab
+import dev.tlong.traveler.ui.common.weatherNeedLabel
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,7 +82,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -124,7 +129,6 @@ import dev.tlong.traveler.ui.common.bookedColor
 import dev.tlong.traveler.ui.common.SaveIndicator
 import dev.tlong.traveler.ui.common.offerUndo
 import dev.tlong.traveler.ui.common.SectionTitle
-import dev.tlong.traveler.ui.common.OutdoorFilter
 import dev.tlong.traveler.ui.common.factsLine
 import dev.tlong.traveler.ui.common.rememberSession
 import dev.tlong.traveler.ui.overview.BackButton
@@ -212,7 +216,7 @@ internal fun StayContent(session: TripSession, trip: Trip, stay: Stay, initialTa
             }
             when (tab) {
                 0 -> ItineraryTab(trip, stay, work, onTools = { d, id -> tools = d to id }, onDay = { navigator.day(trip.id, it) }, onActivity = { overlays.detail = it })
-                else -> PoolTab(trip, stay, pool, overlays, selection, onShown = { shown = it }) { id -> picked = (selection ?: emptySet()).let { if (id in it) it - id else it + id } }
+                else -> PoolTab(trip, pool, overlays, selection, onShown = { shown = it }) { id -> picked = (selection ?: emptySet()).let { if (id in it) it - id else it + id } }
             }
         }
     }
@@ -343,7 +347,7 @@ internal fun itineraryRows(trip: Trip, stay: Stay, date: LocalDate, leaving: Boo
         val time = linked[item.id]?.start ?: item.time
         val title = a.marked(linked[item.id]?.isBooked == true, showRating = false)
         rows += ItineraryRow(
-            time, a.tag ?: "•", title, slot.label, a.id, status = status, slot = slot,
+            time, a.categoryTag ?: "•", title, slot.label, a.id, status = status, slot = slot,
             minute = minuteOf(time) ?: maxOf(arrival, slot.minute), visitId = item.id,
             minutes = item.visitMinutes(a, linked[item.id]), isWork = linked[item.id]?.kind == "work",
         )
@@ -416,72 +420,137 @@ private val Slot.minute get() = when (this) { Slot.MORNING -> 9 * 60; Slot.AFTER
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PoolTab(trip: Trip, stay: Stay, pool: List<Activity>, overlays: Overlays, selection: Set<String>?, onShown: (List<String>) -> Unit, onPick: (String) -> Unit) {
+private fun PoolTab(trip: Trip, pool: List<Activity>, overlays: Overlays, selection: Set<String>?, onShown: (List<String>) -> Unit, onPick: (String) -> Unit) {
     var standouts by rememberSaveable { mutableStateOf(false) }
     var toDo by rememberSaveable { mutableStateOf(false) }
     var outdoor by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var planned by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var tags by rememberSaveable { mutableStateOf(setOf<String>()) }
+    var weather by rememberSaveable { mutableStateOf(setOf<String>()) }
+    var length by rememberSaveable { mutableStateOf(ActivityLength.ANY) }
+    var dayTrips by rememberSaveable { mutableStateOf(false) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    var order by rememberSaveable { mutableStateOf(PoolOrder.TYPE) }
     val scheduled = remember(trip) { trip.days.flatMap { d -> d.plan.map { it.activityId to d.date } }.groupBy({ it.first }, { it.second }) }
     val done = remember(trip) { Edits.doneIds(trip) }
-    var order by rememberSaveable { mutableStateOf(PoolOrder.TYPE) }
-    // Only the options this stay's activities actually have.
-    val tagOptions = remember(pool) { pool.mapNotNull { it.tag }.distinct() }
+    val tagOptions = remember(pool) {
+        pool.map { it.categoryTag.orEmpty() }.distinct().map { it to categoryLabel(it) }.sortedBy { it.second.substringAfter(" ") }
+    }
 
     val list = pool.filter { a ->
-        (!standouts || a.stars == 3) && (!toDo || a.id !in done) && (outdoor == null || a.outdoor == outdoor) && (planned == null || (a.id in scheduled) == planned) &&
-            (tags.isEmpty() || a.tag in tags)
-    }.sortedWith(compareBy<Activity> { it.isWontDo }.then(byRecommendation))
+        (!standouts || a.stars == 3) && (!toDo || a.id !in done) &&
+            (outdoor == null || a.outdoor == outdoor) && (planned == null || (a.id in scheduled) == planned) &&
+            (tags.isEmpty() || a.categoryTag.orEmpty() in tags) && length.matches(a) &&
+            (!dayTrips || a.dayTrip) && a.weatherNeeds.containsAll(weather)
+    }.sortedWith(compareBy<Activity> { it.isWontDo }.then(order.comparator).then(byRecommendation))
     // "All" in select mode takes what the filters show.
     SideEffect { onShown(list.map { it.id }) }
-    // By type: the types in the order of their best activity, untagged last.
-    val groups = when (order) {
-        PoolOrder.BEST -> listOf(null to list)
-        PoolOrder.TYPE -> list.groupBy { it.tag }.toList().sortedBy { it.first == null }
-            .map { (tag, l) -> (tag?.let { "$it ${TAGS[it] ?: ""}".trim() } ?: "Other") to l }
+    val groups = if (order == PoolOrder.TYPE) {
+        list.groupBy { it.categoryTag }.toList().sortedBy { it.first == null }
+            .map { (tag, members) -> categoryLabel(tag.orEmpty()) to members }
+    } else {
+        listOf(null to list)
     }
-    val more = tags.size
-    var advanced by rememberSaveable { mutableStateOf(false) }
+    val active = tags.size + weather.size + listOf(
+        standouts, toDo, outdoor != null, planned != null, length != ActivityLength.ANY, dayTrips,
+    ).count { it }
 
-    LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp)) {
-        item("filters") {
-            // Quick toggles up front; the rarely needed ones fold away behind the filter icon.
-            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                OrderMenu(order) { order = it }
-                if (pool.any { it.stars == 3 }) Toggle("✨", "Standouts", standouts) { standouts = !standouts }
-                // ✅ dimmed: done activities are hidden; full brightness: all show.
-                if (pool.any { it.id in done }) FilterChip(false, onClick = { toDo = !toDo }, label = { Text("✅", Modifier.alpha(if (toDo) 0.38f else 1f)) })
-                if (pool.any { it.outdoor != null }) OutdoorFilter(outdoor) { outdoor = it }
-                TriStateFilter(planned, { when (it) { null -> "Showing planned and unplanned"; true -> "Showing planned only"; false -> "Showing unplanned only" } }) { planned = it }
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = { advanced = !advanced }, modifier = Modifier.semantics {
-                    contentDescription = (if (advanced) "Hide filters" else "More filters") + if (more > 0) ", $more on" else ""
-                }) {
-                    BadgedBox(badge = { if (more > 0) Badge { Text("$more") } }) {
-                        Icon(FilterList, null, tint = if (advanced || more > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+    Column {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OrderMenu(order) { order = it }
+            Spacer(Modifier.weight(1f))
+            Text("${list.size}/${pool.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            IconButton(onClick = { showFilters = true }, modifier = Modifier.semantics {
+                contentDescription = if (active == 0) "Filters" else "Filters, $active active"
+            }) {
+                BadgedBox(badge = { if (active > 0) Badge { Text("$active") } }) {
+                    Icon(FilterList, null)
                 }
             }
         }
-        if (advanced) item("advanced") {
-            Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (tagOptions.isNotEmpty()) FilterGroup("Type", tagOptions.map { it to it }, tags) { tags = it }
-                if (more > 0) TextButton(onClick = { tags = emptySet() }) { Text("✕") }
+        LazyColumn(contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp)) {
+            if (list.isEmpty()) item("empty") {
+                Text(if (pool.isEmpty()) "No activities" else "Nothing matches", style = MaterialTheme.typography.bodyMedium)
+            }
+            groups.forEach { (title, members) ->
+                title?.let { item("h-$it") { SectionTitle(it, Modifier.padding(top = 12.dp)) } }
+                items(members, key = { it.id }) { a ->
+                    val add = { overlays.place = PlaceRequest(a.id, null, null, null) }
+                    PoolRow(a, scheduled[a.id].orEmpty(), trip.isBooked(a), a.id in done, showTag = title == null, picked = selection?.let { a.id in it },
+                        onOpen = { if (selection != null) onPick(a.id) else overlays.detail = ActivityTarget(a.id) }, onPick = { onPick(a.id) }, onAdd = add)
+                }
             }
         }
-        if (list.isEmpty()) item("empty") { Text("Nothing matches", style = MaterialTheme.typography.bodyMedium) }
-        groups.forEach { (title, members) ->
-            title?.let { item("h-$it") { SectionTitle(it, Modifier.padding(top = 12.dp)) } }
-            items(members, key = { it.id }) { a ->
-                val add = { overlays.place = PlaceRequest(a.id, null, null, null) }
-                PoolRow(a, scheduled[a.id].orEmpty(), trip.isBooked(a), a.id in done, showTag = title == null, picked = selection?.let { a.id in it },
-                    onOpen = { if (selection != null) onPick(a.id) else overlays.detail = ActivityTarget(a.id) }, onPick = { onPick(a.id) }, onAdd = add)
+    }
+    if (showFilters) {
+        ModalBottomSheet(onDismissRequest = { showFilters = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Filters", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                TextButton(enabled = active > 0, onClick = {
+                    tags = emptySet()
+                    weather = emptySet()
+                    length = ActivityLength.ANY
+                    dayTrips = false
+                    standouts = false
+                    toDo = false
+                    outdoor = null
+                    planned = null
+                }) { Text("Clear") }
+                TextButton(onClick = { showFilters = false }) { Text("Show ${list.size}") }
+            }
+            LazyColumn(contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item {
+                    Text("Duration", style = MaterialTheme.typography.labelMedium)
+                    FilterChoices {
+                        ActivityLength.entries.drop(1).forEach { option ->
+                            FilterChip(length == option, onClick = {
+                                length = if (length == option) ActivityLength.ANY else option
+                            }, label = { Text(option.label) })
+                        }
+                        FilterChip(dayTrips, onClick = { dayTrips = !dayTrips }, label = { Text("Day trips") })
+                    }
+                }
+                item {
+                    FilterGroup("Weather needs", Vocab.weatherNeeds.map { it to weatherNeedLabel(it) }, weather) { weather = it }
+                }
+                if (tagOptions.isNotEmpty()) item {
+                    FilterGroup("Type", tagOptions, tags) { tags = it }
+                }
+                item {
+                    Text("Plans", style = MaterialTheme.typography.labelMedium)
+                    FilterChoices {
+                        FilterChip(standouts, onClick = { standouts = !standouts }, label = { Text("Standouts") })
+                        FilterChip(toDo, onClick = { toDo = !toDo }, label = { Text("To do") })
+                        FilterChip(planned == true, onClick = { planned = if (planned == true) null else true }, label = { Text("Planned") })
+                        FilterChip(planned == false, onClick = { planned = if (planned == false) null else false }, label = { Text("Unplanned") })
+                    }
+                }
+                item {
+                    Text("Setting", style = MaterialTheme.typography.labelMedium)
+                    FilterChoices {
+                        FilterChip(outdoor == true, onClick = { outdoor = if (outdoor == true) null else true }, label = { Text("Outdoors") })
+                        FilterChip(outdoor == false, onClick = { outdoor = if (outdoor == false) null else false }, label = { Text("Indoors") })
+                    }
+                }
             }
         }
     }
 }
 
-private enum class PoolOrder(val label: String) { BEST("Best first"), TYPE("By type") }
+private fun categoryLabel(tag: String) = if (tag.isEmpty()) "Other" else TAGS[tag]?.let { "$tag $it" } ?: tag
+
+private enum class PoolOrder(val label: String, val comparator: Comparator<Activity> = byRecommendation) {
+    TYPE("By type"),
+    BEST("Best first"),
+    SHORTEST("Shortest", compareBy { it.estimatedMinutes ?: Int.MAX_VALUE }),
+    LONGEST("Longest", compareByDescending { it.estimatedMinutes ?: Int.MIN_VALUE }),
+}
 
 /** The order as a menu, like the Bookings list's. */
 @Composable
@@ -504,20 +573,22 @@ private fun OrderMenu(order: PoolOrder, onChange: (PoolOrder) -> Unit) {
 }
 
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilterGroup(title: String, options: List<Pair<String, String>>, selected: Set<String>, onChange: (Set<String>) -> Unit) {
     Text(title, style = MaterialTheme.typography.labelMedium)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FilterChoices {
         options.forEach { (key, label) ->
             FilterChip(key in selected, onClick = { onChange(if (key in selected) selected - key else selected + key) }, label = { Text(label) })
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Toggle(label: String, description: String, on: Boolean, onClick: () -> Unit) {
-    FilterChip(on, onClick = onClick, label = { Text(label) }, modifier = Modifier.semantics { contentDescription = description })
+private fun FilterChoices(content: @Composable () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        content()
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -525,13 +596,13 @@ private fun Toggle(label: String, description: String, on: Boolean, onClick: () 
 private fun PoolRow(a: Activity, plannedOn: List<String>, booked: Boolean, done: Boolean, showTag: Boolean, picked: Boolean?, onOpen: () -> Unit, onPick: () -> Unit, onAdd: () -> Unit) {
     // A list row, not a card: the details line says where it is planned, then the facts. One you won't do is dimmed.
     val planned = plannedOn.mapNotNull { it.toDate()?.let { d -> "${d.weekdayShort()} ${d.dayOfMonth}" } }
-    val details = listOfNotNull(planned.takeIf { it.isNotEmpty() }?.let { "🗓️ " + it.joinToString(", ") }, a.factsLine().ifEmpty { null }, "Yours".takeIf { a.isCustom })
+    val details = listOfNotNull(planned.takeIf { it.isNotEmpty() }?.let { "🗓️ " + it.joinToString(", ") }, a.factsLine().ifEmpty { null }, "Day trip".takeIf { a.dayTrip }, "Yours".takeIf { a.isCustom })
     Column {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).combinedClickable(onClick = onOpen, onLongClick = onPick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 // Done reads like booked: a ✓ and green.
                 val muted = MaterialTheme.colorScheme.onSurfaceVariant
-                Text(listOfNotNull(a.tag.takeIf { showTag }, a.marked(booked, done)).joinToString("  "), style = MaterialTheme.typography.titleSmall,
+                Text(listOfNotNull(a.categoryTag.takeIf { showTag }, a.marked(booked, done)).joinToString("  "), style = MaterialTheme.typography.titleSmall,
                     color = if (a.isWontDo) muted else bookedColor(booked || done))
                 a.short?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (a.isWontDo) muted else Color.Unspecified) }
                 if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

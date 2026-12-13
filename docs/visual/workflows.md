@@ -157,7 +157,7 @@ sequenceDiagram
 | Mark something booked | `ui/bookings/BookingsScreen.kt` | The plan-a-day shape with `Edits.markBooked` in place of `setPlan` |
 | Delete, undelete, archive | `ui/trips/TripsScreen.kt` | Single column updates |
 | Copy instructions, load the demo trip | `ui/settings/SettingsScreen.kt` | Read an asset; the demo then follows the import trace |
-| Open in Google Maps, a day's 🧭 directions, search, booking links | `domain/MapsLinks.kt`, `ui/common/Common.kt` | Hand a URL to the phone; nothing is stored |
+| Open in Google Maps, directions from the Route tab, search, booking links | `domain/MapsLinks.kt`, `ui/common/Common.kt` | Hand a URL to the phone; nothing is stored |
 | Regenerate fixtures, build a trip's My Maps file | `tools/` | Developer scripts with no runtime path; their steps are in the overview's container table |
 
 *Generated from 72c887b on 2026-10-05.*

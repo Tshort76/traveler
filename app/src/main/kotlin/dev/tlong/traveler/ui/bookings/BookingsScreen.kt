@@ -98,7 +98,6 @@ import dev.tlong.traveler.ui.common.PriceField
 import dev.tlong.traveler.ui.common.SaveIndicator
 import dev.tlong.traveler.ui.common.SectionTitle
 import dev.tlong.traveler.ui.common.modeLabel
-import dev.tlong.traveler.ui.activity.TAGS
 import dev.tlong.traveler.ui.common.modeEmoji
 import dev.tlong.traveler.ui.common.offerUndo
 import dev.tlong.traveler.ui.common.rememberPriceInput

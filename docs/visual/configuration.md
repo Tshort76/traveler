@@ -88,7 +88,7 @@ Each is a value in the source. Changing one means editing that line and rebuildi
 
 | Constant | Value | Where |
 |---|---|---|
-| Most stops in one day's 🧭 directions | 10, Google Maps' limit for one URL | `domain/MapsLinks.kt:29` |
+| Most stops in a directions link | 10, Google Maps' limit for one URL | `domain/MapsLinks.kt:29` |
 | Shortest transfer drawn as a line on the My Maps overview | 20 km, stay to stay | `tools/make_map.py:30` |
 
 </details>
