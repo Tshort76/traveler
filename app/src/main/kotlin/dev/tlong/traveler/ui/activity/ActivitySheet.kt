@@ -196,26 +196,21 @@ fun ActivitySheet(
                 onClick = { if (booked) onBook(a, visit) else onPlace(a, visit) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MaterialTheme.shapes.medium,
             ) {
-                if (booked) TicketIcon(booked = true, modifier = Modifier.padding(end = 6.dp))
-                val glyph = if (!booked && visit != null) "🗓️ " else ""
+                val glyph = if (visit != null) "🗓️ " else ""
                 Text(glyph + listOfNotNull(whenLabel, durationLabel(duration)).joinToString("  ·  "), Modifier.weight(1f))
                 Text("›", style = MaterialTheme.typography.titleLarge)
             }
-            if (booked) {
-                val facts = listOfNotNull(record.ref, record.price?.label()).joinToString(" · ")
-                if (facts.isNotBlank()) Text(facts, style = MaterialTheme.typography.bodyMedium)
-            }
             val hasPlace = a.place != null || !a.isCustom
-            val needsReservation = !booked && (record != null || a.booking?.isOnSite == false)
-            if (hasPlace || needsReservation || visit != null) Row(
+            val showTicket = record != null || a.booking?.isOnSite == false
+            if (hasPlace || showTicket || visit != null) Row(
                 Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 val action = Modifier.weight(1f).heightIn(min = 48.dp)
                 if (hasPlace) OutlinedButton(onClick = {
                     if (!openUrl(context, MapsLinks.open(a.place, a.name, stay?.name))) onMessage("No app can open Google Maps links")
                 }, modifier = action) { Text("🗺️", style = MaterialTheme.typography.titleLarge) }
-                if (needsReservation) OutlinedButton(onClick = { onBook(a, visit) }, modifier = action) {
-                    TicketIcon()
+                if (showTicket) OutlinedButton(onClick = { onBook(a, visit) }, modifier = action) {
+                    TicketIcon(booked = booked)
                 }
                 if (visit != null) {
                     val status = ItemStatus.of(visit.item.status)
@@ -231,6 +226,10 @@ fun ActivitySheet(
                         else CompletionMark(done)
                     }
                 }
+            }
+            if (booked) {
+                val facts = listOfNotNull(record.ref, record.price?.label()).joinToString(" · ")
+                if (facts.isNotBlank()) Text(facts, style = MaterialTheme.typography.bodyMedium)
             }
             HorizontalDivider()
             visit?.item?.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
