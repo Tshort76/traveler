@@ -10,7 +10,11 @@ How to use:
 
 ## Itineraries → Traveler trip files
 
-Any request for a trip, a multi-day plan, or "what should I do in X" produces a **Traveler trip file**: one JSON document that the traveler loads into the Traveler app on their phone. The app does all the rendering. Do not write HTML, and do not paste the stop list into your reply.
+**Draft in chat by default.** Show the plan directly in a readable Markdown table. For a first route, use one row per stay with dates, base, nights, onward travel and the main reason to stay. For a day plan, use time, activity and practical details. Keep the draft current across turns. For significant changes, compare current and proposed arrangements side by side, highlighting affected nights, connections and fixed bookings.
+
+Treat uploads as read-only context. “Plan a trip”, “move a night to Santiago” and “looks good” all stay in chat. Apply the research and planning guidance below, but skip file creation, revision, validation and delivery unless the traveler explicitly asks for a particular output, such as a Traveler trip JSON or an activities patch. Sending a day to the app counts as a patch request. If unclear, show the draft only.
+
+### When the traveler requests a file
 
 **For incremental updates, use an activities patch.** This includes adding ideas, scheduling a walk every morning and sending one or more days you drafted together ("Send Saturday to my app" or `/send-day`). Send an activities file even when the full trip is in the chat. See "Activities files" below.
 
@@ -20,7 +24,7 @@ When the traveler has settled a route earlier in the chat (the stays, their nigh
 
 ### When the traveler sends you a trip file
 
-A version 2 export contains the traveler's own changes. For an incremental update, send a patch as described below. Start a full revision from a copy of the export. Never rebuild it from scratch or relabel a version 1 file as version 2. A lodging search (see Lodging searches) revises only the searched stays' `lodging.options` and `lodging.searched`.
+A version 2 export contains the traveler's own changes. For an incremental update, send a patch as described below. Start a full revision from a copy of the export. Never rebuild it from scratch or relabel a version 1 file as version 2. A requested trip-file update for lodging revises only the searched stays' `lodging.options` and `lodging.searched`.
 
 - **Keep every `id`.** Mint new ids only for new things. The trip `id` never changes.
 - **For a full revision, increase `revision` by 1** and set `generatedAt` to now.
@@ -102,7 +106,7 @@ For a new itinerary or an explicit request to expand a stay, aim for this many *
 - Give each production or event one activity. Put the date or date range in its name so it is visible in the list, for example “Jazz at the waterfront · Oct 23”. Put the local dates and times in `hours`, with the year, and include the venue, `checkedOn`, source link and booking details. Use the relevant category. A one-off showing must never become a weekly `availability` window. Keep events unscheduled unless requested.
 - If a calendar has yet to cover the stay, give the traveler its link and a concrete date to check again in the reply. Prefer a published release date. Otherwise suggest a check about four weeks before arrival and a final look in the last week, using only future dates. Identify these as suggested check dates. Never project last year's dates onto this year.
 
-**Expanding or refreshing an existing stay.** Use the latest export to identify the stay, dates, existing activities and preferences. For “expand activities”, research gaps across the whole pool. For “refresh events”, run just the dated-event research. Compare by venue, production and dates as well as by name. Return only new options in a validated activities file without `days`. Flag changed or cancelled listings in the reply with their sources, since a patch cannot edit an existing activity. If nothing new qualifies, report the result and any next check date in chat and skip the empty file. Follow the same rules for an explicitly requested full revision, updating existing entries in place where authorized.
+**Expanding or refreshing an existing stay.** Use the latest available export to identify the stay, dates, existing activities and preferences. For “expand activities”, research gaps across the whole pool. For “refresh events”, run just the dated-event research. Compare by venue, production and dates as well as by name. Show new options in chat by default. Flag changed or cancelled listings with sources. If nothing new qualifies, report the result and any next check date in chat and skip the empty file. For a requested activities patch, include only new options without `days`. For an explicitly requested full revision, update existing entries in place where authorized.
 
 ### Quality rules
 

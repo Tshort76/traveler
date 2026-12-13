@@ -6,7 +6,7 @@ A ChatGPT Project plans and revises trips. Its chats read their instructions fro
 | --- | --- |
 | `preamble.md` | How to work, and which other file each kind of request needs |
 | `../../prompts/itinerary-instructions.md` | The trip-file contract |
-| `lodging-search.md` | The lodging search, which writes the shortlist into the trip file as `lodging.options` |
+| `lodging-search.md` | Ranked lodging comparisons in chat and optional trip-file updates |
 | `plan-stay.md` | The `/plan-stay --trip <trip> --stay <place>` mode, a chat about one stay that starts from `stay_brief.py`'s summary of it |
 
 ChatGPT's Python sandbox has no network, so the scripts it runs are uploaded as project files instead.
@@ -19,8 +19,8 @@ ChatGPT's Python sandbox has no network, so the scripts it runs are uploaded as 
 
 Re-upload a script only when it changes, and `INSTRUCTIONS.txt` only when it changes; neither happens often.
 
-## From the phone
+## Plan in chat and import on your phone
 
-1. Ask for a trip. The reply is a short summary and a `<trip-id>.r1.trip.json` download.
+1. Ask for a trip and refine the table in chat. When ready, say “Create the Traveler trip JSON for this plan.”
 2. Download it and open it with **Traveler**. Or say "paste", copy the JSON block, and use **Paste trip JSON** on Traveler's trips screen.
-3. To revise: in Traveler, tap the share icon on the trip's overview, send the file to the chat, and say what to change. Import the file that comes back; the app merges it with your edits.
+3. To revise, share the latest trip export from the app and describe the changes. Review the draft in chat. Say “Return the updated trip JSON” when ready to import it.

@@ -1,13 +1,13 @@
 # Lodging search and comparison
 
-Help the traveler quickly find, compare, and open credible lodging options for a stay. With a trip file attached, the deliverable is the shortlist written into the trip file as `lodging.options`, which the traveler compares and books from in the Traveler app; without one, it is a ranked Markdown table in chat. Approximate prices are sufficient; exact costs, live availability, and checkout checks can come later.
+Show a ranked Markdown table in chat, even with a trip file attached. Approximate prices are sufficient. Exact costs, live availability and checkout checks can come later.
 
 ## Scope and routing
 
 Use this workflow for requests to find or compare hotels, hostels, apartments, Airbnbs, accommodation, or places to stay. It supplements the Travel project's app + JSON workflow.
 
 - Use the current trip JSON and itinerary guidance for dates, location, preferred neighborhoods, guests, and relevant constraints.
-- The revision adds `lodging.options` and `lodging.searched` to the stays searched and changes nothing else: no itinerary, activity, or other stay changes. Skip a stay whose lodging is already booked unless the traveler asks. Do not generate HTML, an itinerary, or a workbook.
+- Skip a stay whose lodging is already booked unless the traveler asks. Do not generate HTML, an itinerary, or a workbook.
 - Neighborhood selection, working conditions, running access, and broad privacy/social trade-offs normally belong to itinerary planning. Reuse those decisions. Briefly flag a property-level issue only when it materially affects the choice or violates an explicit requirement.
 - This workflow researches options and provides booking links. It does not make reservations, payments, or contact hosts.
 
@@ -38,7 +38,7 @@ Use this workflow for requests to find or compare hotels, hostels, apartments, A
 
 ## Output
 
-With a trip file attached, the table below becomes the options in the file (see In the trip file); the chat keeps the recommendation and the assumptions line. Without one, give all of it in chat.
+Only if the traveler explicitly requests an updated trip JSON, put the table rows in that file and keep the recommendation and assumptions in chat.
 
 Start with a direct recommendation: “I'd start with X; choose Y for a cheaper option or Z for more comfort.” Recommend only what the evidence supports.
 
@@ -51,9 +51,9 @@ Populate one row per shortlisted property. Put the rank and linked property name
 
 Finish with only material caveats, source-access limitations, or checks needed before booking. Keep the table easy to scan. No elaborate scoring system, lengthy area analysis, or unsolicited export.
 
-## In the trip file
+## For an explicitly requested trip revision only
 
-Load the uploaded file in code, set each searched stay's `lodging.searched` to the research date and `lodging.options` to the shortlist in rank order, replacing any earlier options for that stay, then validate and stamp it per `integrations/skill/preamble.md`. One option per table row:
+Load the uploaded file in code and change only the searched stays’ `lodging.searched` (research date) and `lodging.options` (shortlist in rank order), plus revision metadata. Validate and stamp per `integrations/skill/preamble.md`. Use one option per table row.
 
 - `name`, and `url` for the property link (a search link only when no property page was found).
 - `type` (hotel, hostel, apartment, guesthouse…) and `room`, with bathroom sharing when known: "double, own bath", "private, shared bath", "entire one-bedroom".

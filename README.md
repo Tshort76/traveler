@@ -96,7 +96,11 @@ flowchart LR
     Guide -->|activities or day patch| App
 ```
 
-### Create an itinerary
+### Draft an itinerary
+
+Ask “Plan my Argentina trip for [dates]” to see a table in chat. Try “Move two nights from Mendoza to Salta” to compare the current and proposed routes. Attached exports provide context. The assistant creates or updates a file only when you request that output.
+
+### Create a trip file
 
 **Input:** destinations, dates, preferences and fixed commitments.
 
@@ -150,7 +154,7 @@ Attach the latest Traveler export to your trip assistant and ask for either upda
 
 > Refresh events for Puerto Madryn.
 
-The first fills gaps in the stay’s unscheduled options. For a week-long stay the planning target is 30–45 choices beyond the itinerary. The second checks local calendars for your dates and flags changes to listings you already have. Import the activities file to add new ideas. Your day plans stay in place.
+The first fills gaps in the stay’s unscheduled options. For a week-long stay the planning target is 30–45 choices beyond the itinerary. The second checks local calendars for your dates and flags changes to listings you already have. Review the table in chat, then ask “Make an activities patch for these new ideas” to import them without changing day plans.
 
 Run the event refresh when venues release their programs, or about four weeks before arrival and again in the last week. Each check runs when you ask. If nothing new turns up, the assistant replies in chat.
 
@@ -158,9 +162,9 @@ Run the event refresh when venues release their programs, or about four weeks be
 
 **Input:** the latest trip export, the stay to research and any lodging preferences.
 
-> Compare lodging for Santiago and add a shortlist to this trip.
+> Compare lodging for Santiago.
 
-**Output:** a trip revision with lodging candidates for that stay. Import it and compare them in **Planning**. Without a trip file, the output is a comparison in chat.
+**Output:** a ranked table in chat. To compare the options in **Planning**, ask “Add this shortlist to the Santiago stay and return the updated trip JSON.”
 
 ## Additional Documentation
 
