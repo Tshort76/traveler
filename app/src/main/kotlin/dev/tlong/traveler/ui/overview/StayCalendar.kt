@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.tlong.traveler.domain.Bookable
 import dev.tlong.traveler.domain.DayLoad
 import dev.tlong.traveler.domain.bookables
@@ -82,10 +81,10 @@ fun StayCalendar(trip: Trip, tint: Map<String, Color>, today: LocalDate, modifie
             if (i > 0 && week.firstNotNullOf { it }.month != weeks[i - 1].firstNotNullOf { it }.month) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 week.forEach { d ->
                     val pair = d?.let { pairs[it] }
-                    if (pair == null) Box(Modifier.weight(1f).aspectRatio(1f))
+                    if (pair == null) Box(Modifier.weight(1f))
                     else DayCell(pair, tint[pair.before?.id], tint[pair.after?.id], d == today, d == trip.start || d.dayOfMonth == 1, loads[d.toString()], Modifier.weight(1f)) { onDay(d) }
                 }
             }
@@ -136,7 +135,7 @@ private fun DayCell(pair: NightPair, before: Color?, after: Color?, today: Boole
     }
     val shape = RoundedCornerShape(6.dp)
     Box(
-        modifier.aspectRatio(1f).clip(shape)
+        modifier.heightIn(min = 68.dp).clip(shape)
             .drawBehind {
                 // Upper-left triangle for the night before, lower-right for this night; one colour when they match.
                 before?.let { c -> drawPath(Path().apply { moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(0f, size.height); close() }, c) }
@@ -147,17 +146,15 @@ private fun DayCell(pair: NightPair, before: Color?, after: Color?, today: Boole
             .semantics(mergeDescendants = true) { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            if (showMonth) "${d.dayOfMonth} ${d.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())}" else "${d.dayOfMonth}",
-            style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2,
-            modifier = Modifier.clearAndSetSemantics {},
-        )
-        // Booked of planned, so a busy day shows at a glance.
-        load?.let {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 6.dp)) {
             Text(
-                "${it.booked}/${it.planned}", Modifier.align(Alignment.BottomEnd).padding(end = 3.dp, bottom = 1.dp),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 9.sp),
+                if (showMonth) "${d.dayOfMonth} ${d.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())}" else "${d.dayOfMonth}",
+                style = if (showMonth) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.clearAndSetSemantics {},
             )
+            load?.let {
+                Text("${it.booked}/${it.planned}", style = MaterialTheme.typography.labelMedium)
+            }
         }
     }
 }

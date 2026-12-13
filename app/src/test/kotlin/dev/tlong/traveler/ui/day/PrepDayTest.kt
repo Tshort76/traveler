@@ -49,10 +49,10 @@ class PrepDayTest {
         compose.onNodeWithText("07:20").assertExists()
         compose.onNodeWithText("09:00").assertExists()
         compose.onNodeWithText("HS-20931").assertExists()
-        compose.onNodeWithText("Edit estimate  ›").performClick()
+        compose.onNodeWithText("Edit  ›").performClick()
         compose.onNodeWithText("Departure estimate").assertExists()
         compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("Wallet").performClick()
+        compose.onNodeWithText("👛").performClick()
         compose.onNodeWithText("Reservation wallet").assertExists()
     }
 }

@@ -242,7 +242,7 @@ private fun Overview(session: TripSession, navigator: Navigator, initialTab: Int
         }
         else LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp),
+            contentPadding = if (tab == 2) PaddingValues(vertical = 12.dp) else PaddingValues(16.dp, 12.dp, 16.dp, 32.dp),
         ) {
           if (tab == 2) {
             item("calendar") { TripInfoCard(trip, today) { navigator.day(trip.id, it.toString()) } }
@@ -363,9 +363,9 @@ private fun TripInfoCard(trip: Trip, today: LocalDate, onDay: (LocalDate) -> Uni
     val tint = rememberStayTints(trip)
     Card {
         Column {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 StayCalendar(trip, tint, today, onDay = onDay)
-                StayKey(trip, tint)
+                Box(Modifier.padding(horizontal = 12.dp)) { StayKey(trip, tint) }
                 image?.let { bmp ->
                     Image(bmp, "Supplied overview image of the trip", Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
                     trip.tripMap?.attribution?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

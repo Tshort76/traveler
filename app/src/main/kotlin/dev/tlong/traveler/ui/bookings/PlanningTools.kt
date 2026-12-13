@@ -58,7 +58,7 @@ internal fun PlanningTools(
         bookings.filterNot { it.settled || it.omittedFromPlan }.sortedBy { it.bookBy ?: LocalDate.MAX }
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { report = Report.OPEN }, modifier = Modifier.weight(1f)) {
+        OutlinedButton(onClick = { report = Report.OPEN }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
             Text("${trip.countdown(today)} · ${pending.size} to book", modifier = Modifier.weight(1f))
         }
         TextButton(onClick = { report = Report.BUDGET }) { Text("Budget ›") }

@@ -1,18 +1,7 @@
 package dev.tlong.traveler.ui.common
 
 import dev.tlong.traveler.ui.theme.LocalBookedColor
-import androidx.compose.foundation.Canvas
 import androidx.compose.material3.FilterChip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -356,59 +345,6 @@ fun OutdoorFilter(outdoor: Boolean?, onChange: (Boolean?) -> Unit) {
 /** Compact facts for list rows: the duration, "2 h". */
 fun Activity.factsLine(): String =
     durationLabel(duration)?.substringBefore(" incl.")?.substringBefore(", plus").orEmpty()
-
-/**
- * One chip, three states, drawn as a box: everything (a faded tick), then only the ones that are
- * [yes] (a ticked box), then only the ones that are not (a light red cross). [describe] says the
- * state to TalkBack.
- */
-@Composable
-fun TriStateFilter(yes: Boolean?, describe: (Boolean?) -> String, onChange: (Boolean?) -> Unit) {
-    val haptics = LocalHapticFeedback.current
-    FilterChip(
-        yes != null,
-        onClick = { onChange(when (yes) { null -> true; true -> false; false -> null }); haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) },
-        label = { TriStateBox(yes) },
-        modifier = Modifier.semantics { contentDescription = describe(yes) },
-    )
-}
-
-@Composable
-private fun TriStateBox(yes: Boolean?) {
-    val c = MaterialTheme.colorScheme
-    Canvas(Modifier.size(20.dp)) {
-        val inset = 2.5.dp.toPx()
-        val r = CornerRadius(2.5.dp.toPx())
-        val box = Size(size.width - 2 * inset, size.height - 2 * inset)
-        val at = Offset(inset, inset)
-        val tick = Path().apply {
-            moveTo(size.width * 0.28f, size.height * 0.52f)
-            lineTo(size.width * 0.43f, size.height * 0.67f)
-            lineTo(size.width * 0.73f, size.height * 0.36f)
-        }
-        val tickStroke = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        when (yes) {
-            null -> {
-                drawRoundRect(c.outline.copy(alpha = 0.45f), at, box, r, style = Stroke(2.dp.toPx()))
-                drawPath(tick, c.outline.copy(alpha = 0.45f), style = tickStroke)
-            }
-            false -> {
-                drawRoundRect(c.primary, at, box, r, style = Stroke(2.dp.toPx()))
-                // A light red cross: only the ones that are not.
-                // Softened in light mode; dark mode's error red is already light.
-                val x = if (c.surface.luminance() > 0.5f) c.error.copy(alpha = 0.7f) else c.error
-                val a0 = size.width * 0.34f
-                val a1 = size.width * 0.66f
-                drawLine(x, Offset(a0, a0), Offset(a1, a1), 2.2.dp.toPx(), StrokeCap.Round)
-                drawLine(x, Offset(a1, a0), Offset(a0, a1), 2.2.dp.toPx(), StrokeCap.Round)
-            }
-            true -> {
-                drawRoundRect(c.primary, at, box, r)
-                drawPath(tick, c.onPrimary, style = tickStroke)
-            }
-        }
-    }
-}
 
 fun weatherNeedLabel(key: String): String = when (key) {
     "sunny" -> "Sunny"

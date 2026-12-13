@@ -88,11 +88,12 @@ internal fun PrepDay(session: TripSession, trip: Trip, date: LocalDate, navigato
             }
             Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
                 SaveIndicator(state, session::retrySave)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                        TextButton({ navigator.day(trip.id, date.toString()) }) { Text("Day") }
-                        TextButton({ tools = true }) { Text("Plan") }
-                        TextButton({ wallet = true }) { Text("Wallet") }
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PrepAction("🗓️") { navigator.day(trip.id, date.toString()) }
+                        PrepAction("🧭") { tools = true }
+                        PrepAction("👛") { wallet = true }
+                        PrepAction("🎒") { navigator.checklist(trip.id, 1) }
                     }
                     if (weather != null) DayWeather(weather, date, stay.climate)
                 }
@@ -100,7 +101,7 @@ internal fun PrepDay(session: TripSession, trip: Trip, date: LocalDate, navigato
                     if (events.size > 1) {
                         var choosing by remember { mutableStateOf(false) }
                         Box {
-                            TextButton({ choosing = true }) { Text("Departure for ${event.start.toLocalTime().hhmm()} ▾") }
+                            TextButton({ choosing = true }) { Text("${event.start.toLocalTime().hhmm()} ▾") }
                             DropdownMenu(choosing, { choosing = false }) {
                                 events.forEach { option ->
                                     DropdownMenuItem(text = { Text("${option.start.toLocalTime().hhmm()}  ${option.title}") },
@@ -157,7 +158,6 @@ internal fun PrepDay(session: TripSession, trip: Trip, date: LocalDate, navigato
                         Text(task, Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp))
                     }
                 }
-                TextButton({ navigator.checklist(trip.id, 1) }) { Text("Packing list  ›") }
             }
         }
     }
@@ -191,17 +191,18 @@ private fun DeparturePlan(event: Departure, prefs: android.content.SharedPrefere
                 Text(leave.toLocalTime().hhmm(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Text("Edit estimate  ›", color = colors.primary, style = MaterialTheme.typography.labelLarge)
+                Text("Edit  ›", color = colors.primary, style = MaterialTheme.typography.labelLarge)
                 Text("${current.travel} min travel\n${current.buffer} min buffer", style = MaterialTheme.typography.bodyMedium)
             }
         }
         if (current.early > 0) TimeRow(current.arrive(event), "Check in")
-    } else {
-        TextButton({ editing = true }) { Text("Calculate when to leave  ›") }
     }
     TimeRow(event.start, event.title)
     event.guidance?.let { Text(it, Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (leave == null && !editing) {
+            OutlinedButton({ editing = true }, Modifier.heightIn(min = 48.dp)) { Text("🕒  Leave by") }
+        }
         if (leave != null && leave.isAfter(ZonedDateTime.now()) && !editing) {
             val clock = leave.withZoneSameInstant(ZoneId.systemDefault())
             val canSetAlarm = isNextAlarm(clock, ZonedDateTime.now())
@@ -223,14 +224,21 @@ private fun DeparturePlan(event: Departure, prefs: android.content.SharedPrefere
                         leave.toLocalTime(), leave.plusMinutes(10).toLocalTime(), leave.zone))
                 }
             }, modifier = Modifier.weight(1f)) {
-                Text(if (canSetAlarm) "Set alarm · ${clock.toLocalTime().hhmm()}" else "Add departure to calendar")
+                Text(if (canSetAlarm) "⏰  ${clock.toLocalTime().hhmm()}" else "📅  Calendar")
             }
         }
         event.destination?.let { place ->
-            TextButton({ openUrl(context, MapsLinks.open(place, event.title, null)) }) { Text("Map ↗") }
+            PrepAction("🗺️") { openUrl(context, MapsLinks.open(place, event.title, null)) }
         }
     }
 
+}
+
+@Composable
+private fun PrepAction(glyph: String, onClick: () -> Unit) {
+    OutlinedButton(onClick, Modifier.size(48.dp), contentPadding = PaddingValues(0.dp)) {
+        Text(glyph, style = MaterialTheme.typography.titleMedium)
+    }
 }
 
 @Composable

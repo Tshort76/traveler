@@ -76,7 +76,7 @@ data class CalEntry(
     val tag: Any? = null,
 )
 
-private val HOUR = 56.dp
+internal val HOUR = 56.dp
 private val GUTTER = 68.dp
 private val MIN_BLOCK = 48.dp
 

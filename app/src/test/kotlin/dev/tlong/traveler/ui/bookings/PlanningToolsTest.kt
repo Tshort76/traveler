@@ -1,5 +1,6 @@
 package dev.tlong.traveler.ui.bookings
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import dev.tlong.traveler.Fixtures
@@ -19,6 +20,24 @@ import org.robolectric.annotation.Config
 class PlanningToolsTest {
     @get:Rule val compose = createComposeRule()
     private val trip = Fixtures.trip("demo.trip.json")
+
+    @Test fun statusMenuSelectsAnyStateDirectly() {
+        val filter = mutableStateOf<Boolean?>(null)
+        compose.setContent {
+            TravelerTheme(dark = false) {
+                BookingStatusFilter(filter.value) { filter.value = it }
+            }
+        }
+        compose.onNodeWithText("All").performClick()
+        compose.onNodeWithText("Open").performClick()
+        compose.runOnIdle { org.junit.Assert.assertEquals(false, filter.value) }
+        compose.onNodeWithText("Open").performClick()
+        compose.onNodeWithText("Booked").performClick()
+        compose.runOnIdle { org.junit.Assert.assertEquals(true, filter.value) }
+        compose.onNodeWithText("Booked").performClick()
+        compose.onNodeWithText("All").performClick()
+        compose.runOnIdle { org.junit.Assert.assertNull(filter.value) }
+    }
 
     @Test fun roomQuotesToggleBetweenStayTotalAndNightlyRate() {
         compose.setContent {

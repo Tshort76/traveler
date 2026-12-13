@@ -37,7 +37,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ArrowDropDown
 import dev.tlong.traveler.domain.shortLabel
-import dev.tlong.traveler.ui.common.TriStateFilter
+import dev.tlong.traveler.ui.common.TicketIcon
 import dev.tlong.traveler.ui.common.marked
 import dev.tlong.traveler.ui.common.bookedColor
 import dev.tlong.traveler.domain.arriveDate
@@ -125,6 +125,28 @@ fun BookingsScreen(tripId: String, date: String?, navigator: Navigator, stayId: 
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         BookingsList(session, snackbar, Modifier.padding(padding), group = if (events) Bookable.Group.EVENTS else null, focusDate = date, focusStay = stayId)
+    }
+}
+
+@Composable
+internal fun BookingStatusFilter(current: Boolean?, select: (Boolean?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val choices = mapOf(null to "All", false to "Open", true to "Booked")
+    Box {
+        FilterChip(
+            selected = current != null, onClick = { open = true },
+            label = { Text(choices.getValue(current)) },
+            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null) },
+        )
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            choices.forEach { (value, label) ->
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    leadingIcon = { if (current == value) Icon(Icons.Default.Check, null) },
+                    onClick = { select(value); open = false },
+                )
+            }
+        }
     }
 }
 
@@ -241,7 +263,8 @@ fun BookingsList(
                         }
                     }
                 }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BookingStatusFilter(booked) { booked = it }
+                Row(Modifier.padding(start = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     onlyStay?.let { id ->
                         InputChip(true, onClick = { onlyStay = null }, label = { Text(trip.stay(id)?.name ?: id) },
                             trailingIcon = { Icon(Icons.Default.Close, contentDescription = "Show every stay", Modifier.size(18.dp)) })
@@ -251,7 +274,6 @@ fun BookingsList(
                         FilterChip(type == t, onClick = { type = if (type == t) null else t }, label = { TicketText(t.glyph) },
                             modifier = Modifier.semantics { contentDescription = t.label })
                     }
-                    TriStateFilter(booked, { when (it) { null -> "Showing booked and not booked"; true -> "Showing booked only"; false -> "Showing unresolved only" } }) { booked = it }
                 }
             }
         }
@@ -378,7 +400,10 @@ internal fun BookableRow(
                     }
                 }
                 FilledTonalIconButton(onClick = { onLink(searchUrl(trip, b)) }) { Icon(Icons.Default.Search, "Search the web for ${b.title}") }
-                FilledTonalIconButton(onClick = { onDetails(null) }) { Icon(Icons.Default.Edit, "I booked it: enter the details") }
+                FilledTonalIconButton(onClick = { onDetails(null) }) {
+                    if (b.group == Bookable.Group.EVENTS) TicketIcon()
+                    else Icon(Icons.Default.Edit, "I booked it: enter the details")
+                }
             }
         }
     }

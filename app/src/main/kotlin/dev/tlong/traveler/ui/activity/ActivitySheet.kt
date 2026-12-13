@@ -21,12 +21,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import dev.tlong.traveler.ui.theme.LocalBookedColor
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -216,11 +221,15 @@ fun ActivitySheet(
                     val status = ItemStatus.of(visit.item.status)
                     val reset = status != ItemStatus.PROPOSED
                     val label = when (status) { ItemStatus.DONE -> "Undo done"; ItemStatus.SKIPPED -> "Back to planned"; else -> "✓  Mark done" }
-                    Button(onClick = {
+                    val done = status == ItemStatus.DONE
+                    OutlinedButton(onClick = {
                         session.edit(label) {
                             Edits.setStatus(it, Edits.ItemRef(visit.date, visit.item.id), if (reset) ItemStatus.PROPOSED else ItemStatus.DONE)
                         }
-                    }, modifier = action) { Text(if (reset) "Undo" else "Done") }
+                    }, modifier = action) {
+                        if (status == ItemStatus.SKIPPED) Text("↶", style = MaterialTheme.typography.titleLarge)
+                        else CompletionMark(done)
+                    }
                 }
             }
             HorizontalDivider()
@@ -299,6 +308,28 @@ fun ActivitySheet(
             confirmButton = { TextButton(onClick = { confirmDelete = false; onDeleted(a) }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+private fun CompletionMark(done: Boolean) {
+    val color = if (done) LocalBookedColor.current else MaterialTheme.colorScheme.onSurfaceVariant
+    val check = remember {
+        Path().apply {
+            moveTo(2f, 12f)
+            lineTo(5f, 9f)
+            lineTo(9f, 13f)
+            lineTo(19f, 3f)
+            lineTo(22f, 6f)
+            lineTo(9f, 19f)
+            close()
+        }
+    }
+    Canvas(Modifier.size(24.dp)) {
+        scale(size.minDimension / 24f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+            if (done) drawPath(check, color)
+            drawPath(check, color, style = Stroke(1.5f, join = StrokeJoin.Round))
+        }
     }
 }
 

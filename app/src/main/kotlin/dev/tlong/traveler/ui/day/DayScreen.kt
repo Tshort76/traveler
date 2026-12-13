@@ -76,6 +76,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -272,7 +273,6 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
     var pendingDrop by remember { mutableStateOf<PendingDrop?>(null) }
     var booking by remember { mutableStateOf<BookingTarget?>(null) }
     var selected by remember { mutableStateOf<Selected?>(null) }
-    val scroll = rememberScrollState()
     var viewport by remember { mutableStateOf<ClosedFloatingPointRange<Float>?>(null) }
     val container = LocalContainer.current
     val context = LocalContext.current
@@ -353,7 +353,6 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
 
         Column(
             Modifier.fillMaxSize().padding(padding)
-                .onGloballyPositioned { c -> c.boundsInWindow().let { viewport = it.top..it.bottom } }
                 .draggable(
                     rememberDraggableState { swipe += it }, Orientation.Horizontal,
                     onDragStarted = { swipe = 0f },
@@ -365,9 +364,7 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
                         swipe = 0f
                     },
                 )
-                .graphicsLayer { translationX = swipe / 3 }
-                .verticalScroll(scroll)
-                .padding(bottom = 48.dp),
+                .graphicsLayer { translationX = swipe / 3 },
         ) {
             var addMenu by remember { mutableStateOf(false) }
             Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -408,40 +405,51 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
                     }
                 }
             }
-            if (day.ownNote != null || editingNote) Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                NoteCard(day.ownNote, editing = editingNote, onEdit = { editingNote = true }, onCancel = { editingNote = false }) { text ->
-                    editingNote = false
-                    if (session.edit("Edit day note") { Edits.setDayNote(it, date, text) }) undoable("Saved your note for ${dayName(date)}")
+            // Start one hour before the first block. Keep the toolbar fixed and preserve manual scrolling.
+            val first = entries.minOfOrNull { it.span.start } ?: range.start
+            val lead = (first - range.start - 60).coerceAtLeast(0)
+            val initial = with(LocalDensity.current) { (HOUR * (lead / 60f)).roundToPx() }
+            val scroll = key(date) { rememberScrollState(initial) }
+            Column(
+                Modifier.fillMaxWidth().weight(1f)
+                    .onGloballyPositioned { c -> c.boundsInWindow().let { viewport = it.top..it.bottom } }
+                    .verticalScroll(scroll).padding(bottom = 48.dp),
+            ) {
+                if (day.ownNote != null || editingNote) Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    NoteCard(day.ownNote, editing = editingNote, onEdit = { editingNote = true }, onCancel = { editingNote = false }) { text ->
+                        editingNote = false
+                        if (session.edit("Edit day note") { Edits.setDayNote(it, date, text) }) undoable("Saved your note for ${dayName(date)}")
+                    }
                 }
-            }
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.padding(end = 12.dp)) {
-                DayCalendar(
-                    entries, range, scroll, { viewport }, now,
-                    onTap = { e ->
-                        when (e.kind) {
-                            EntryKind.ACTIVITY -> (e.tag as PlanItem).let { overlays.detail = ActivityTarget(it.activityId, it.id, e.span) }
-                            EntryKind.WORK -> selected = Selected.Work(e.tag as Int)
-                            EntryKind.BOOKING -> booking = BookingTarget(e.tag as Commitment)
-                            EntryKind.TRANSFER -> selected = Selected.Leg(e.tag as Transfer)
-                        }
-                    },
-                    onMoved = { e, start ->
-                        when (e.kind) {
-                            EntryKind.ACTIVITY -> setTime(Edits.ItemRef(date, (e.tag as PlanItem).id), hhmm(start))
-                            EntryKind.WORK -> {
-                                val i = e.tag as Int
-                                val b = WorkBlock(hhmm(start), hhmm(minOf(start + e.span.minutes, END)))
-                                setBlocks(blocks.toMutableList().apply { set(i, b) }, "Work moved to ${b.label}")
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.padding(end = 12.dp)) {
+                    DayCalendar(
+                        entries, range, scroll, { viewport }, now,
+                        onTap = { e ->
+                            when (e.kind) {
+                                EntryKind.ACTIVITY -> (e.tag as PlanItem).let { overlays.detail = ActivityTarget(it.activityId, it.id, e.span) }
+                                EntryKind.WORK -> selected = Selected.Work(e.tag as Int)
+                                EntryKind.BOOKING -> booking = BookingTarget(e.tag as Commitment)
+                                EntryKind.TRANSFER -> selected = Selected.Leg(e.tag as Transfer)
                             }
-                            else -> {}
-                        }
-                    },
-                    onEmpty = { m ->
-                        val next = entries.filter { !it.loose && it.span.start > m }.minOfOrNull { it.span.start }
-                        picker = AddAt(slotForTime(java.time.LocalTime.of(m / 60 % 24, m % 60)), hhmm(m), next?.let { it - m })
-                    },
-                )
+                        },
+                        onMoved = { e, start ->
+                            when (e.kind) {
+                                EntryKind.ACTIVITY -> setTime(Edits.ItemRef(date, (e.tag as PlanItem).id), hhmm(start))
+                                EntryKind.WORK -> {
+                                    val i = e.tag as Int
+                                    val b = WorkBlock(hhmm(start), hhmm(minOf(start + e.span.minutes, END)))
+                                    setBlocks(blocks.toMutableList().apply { set(i, b) }, "Work moved to ${b.label}")
+                                }
+                                else -> {}
+                            }
+                        },
+                        onEmpty = { m ->
+                            val next = entries.filter { !it.loose && it.span.start > m }.minOfOrNull { it.span.start }
+                            picker = AddAt(slotForTime(java.time.LocalTime.of(m / 60 % 24, m % 60)), hhmm(m), next?.let { it - m })
+                        },
+                    )
+                }
             }
         }
     }
