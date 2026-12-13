@@ -55,7 +55,7 @@ A version 2 export contains the traveler's own changes. For an incremental updat
   - `lodging` is `{name?, status: booked|tentative|undecided, price?, url?, bookDaysBefore?, how?, …}`. Leave out `name` when no hotel is chosen. Its `price` is the nightly rate, `{amount, max?, currency: "USD", unit: "night"}`; the app multiplies it by the nights. `options` and `searched` hold a lodging search's shortlist (see Lodging searches and trip-format.md): `options` is `[{name, url?, type?, room?, area?, price?, rating?: {score, source, outOf?, reviews?}, pro?, con?}]`, best fit first. Keep existing options unless a new search replaces them.
 - **transfers**: `{id, from: stayId, to: stayId, date, mode: flight|train|bus|boat|ferry|car|taxi|hike|other, depart?, arrive?, details?, fromPlace?, toPlace?, booking?: {status: booked|tentative|needed|onsite, ref?, url?, bookDaysBefore?, how?, price?}}`. For a flight, or a bus, train or ferry between towns, give `fromPlace` and `toPlace`: the airports, stations or ports, as `{name, query, lat, lng}`, with an airport's code in its name ("Aeroparque Jorge Newbery (AEP)", "Terminal de Ómnibus Retiro").
   - `mode` is the main vehicle, which the app shows as an icon: `taxi` for a taxi, remis or hired driver, `hike` for a leg on foot. Use `other` only when none fits.
-- **activities**: the pool. Give every stay of three or more days a real pool: its scheduled ideas plus several distinct, unscheduled alternatives across short visits, free afternoons, rainy days and weekend day trips where feasible. For stays of a week or more, aim for at least two credible options for each of those situations. Include outdoor, indoor and repeatable exercise options where they fit the traveler. Let the pool hold the variety and keep the daily plan selective. Each activity is:
+- **activities**: build a broad local guide for each destination using “Researching a stay” below. Schedule only the best fits for the available time. Leave the rest in the pool. Each activity is:
   - `{id, stayId, name, tag, short, detail: [paragraphs], why?, rank, stars, outdoor, weatherNeeds?, dayTrip?, place?, duration?, bestTime?, hours?, availability?, practical?, checkedOn?, url?, sources?}`
   - `name` is a named place or experience ("Jardín de los Picaflores"), never an instruction ("keep plans light").
   - `short` is 10 words or fewer. `why` is one line on why it fits this traveler.
@@ -81,6 +81,28 @@ A version 2 export contains the traveler's own changes. For an incremental updat
 Tags (one emoji per activity): 🏛️ architecture · 🌿 nature · ☕ coffee · 🍽️ food · 🎨 art · 🛍️ shopping · 📸 viewpoint · 🥾 hike · 🔁 exercise circuit · 🧗 climbing · 🏡 neighborhood · 💻 work · 🚗 driving · 🎭 culture · 🌊 water · 🌲 forest · 📚 books · 🎵 music · 🍸 bar · 💃 dance · 🏊 swimming
 
 Tag sightseeing walks for what they pass through (architecture, neighborhoods, nature, etc.). Tag mountain and other trail hikes 🥾. Use 🔁 for repeatable exercise routes such as a regular run or brisk walk.
+
+### Researching a stay
+
+For a new itinerary or an explicit request to expand a stay, aim for this many **distinct unscheduled choices** beyond the planned visits, counting useful options already in the export. Respect narrower requests and skip transit stops.
+
+| Nights | Extra choices |
+|---|---|
+| 1–2 | 8–12 |
+| 3–6 | 15–25 |
+| 7–13 | 30–45 |
+| 14+ | 45–60 or more where worthwhile |
+
+- Search the web by neighborhood and interest, including local-language searches. Use local guides to discover ideas and primary sources to check details. Cover nearby favorites and lesser-known places, architecture, nature and hikes, galleries, food, exercise circuits, evening culture and practical day trips. Follow the traveler's interests. Avoid padding with near-duplicates, minor variations of one route or lists of similar cafés.
+- Check what the filters will return. For a week or more, aim for at least five free-afternoon choices, three rainy-day options, three evening ideas and three day trips where feasible, plus short outings close to the lodging. An option can fit several groups. Include realistic durations, travel time, setting, best times and relevant weather needs. Give a specific starting point and enough practical detail to set out. Link directly to official information or tickets where available.
+- Count the unscheduled options by stay before delivery. If good, verified choices run short, give the actual count and identify any coverage gap briefly. Keep the itinerary selective even when the pool is large.
+
+**Dated events.** Check the actual stay dates during initial research and on every event refresh. Search local arts calendars, theater and cinema programs, concerts, festivals, exhibitions, markets and neighborhood listings in the local language. Verify the year, local date, venue, time and ticket status against the organizer or venue. Include only confirmed options the traveler can attend during the stay. Respect arrival, departure, work and existing bookings. Skip sold-out performances unless the traveler requests waitlists.
+
+- Give each production or event one activity. Put the date or date range in its name so it is visible in the list, for example “Jazz at the waterfront · Oct 23”. Put the local dates and times in `hours`, with the year, and include the venue, `checkedOn`, source link and booking details. Use the relevant category. A one-off showing must never become a weekly `availability` window. Keep events unscheduled unless requested.
+- If a calendar has yet to cover the stay, give the traveler its link and a concrete date to check again in the reply. Prefer a published release date. Otherwise suggest a check about four weeks before arrival and a final look in the last week, using only future dates. Identify these as suggested check dates. Never project last year's dates onto this year.
+
+**Expanding or refreshing an existing stay.** Use the latest export to identify the stay, dates, existing activities and preferences. For “expand activities”, research gaps across the whole pool. For “refresh events”, run just the dated-event research. Compare by venue, production and dates as well as by name. Return only new options in a validated activities file without `days`. Flag changed or cancelled listings in the reply with their sources, since a patch cannot edit an existing activity. If nothing new qualifies, report the result and any next check date in chat and skip the empty file. Follow the same rules for an explicitly requested full revision, updating existing entries in place where authorized.
 
 ### Quality rules
 

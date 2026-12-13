@@ -12,6 +12,10 @@ With a trip file attached, the deliverable is a revision of it that adds the sho
 
 A message starting `/plan-stay` opens a chat about one stay: read `integrations/skill/plan-stay.md` in full and follow it. That chat researches and discusses; it writes no trip file unless the traveler asks for an update.
 
+## Expanding activities and refreshing events
+
+“Expand activities for [stay]” and “Refresh events for [stay]” request an importable activities file. Read `prompts/itinerary-instructions.md` and follow “Researching a stay” and “Activities files for incremental changes”. Use the latest available trip export, asking for it if missing. An event refresh searches just the dates of that stay. If nothing new qualifies, report that in chat.
+
 ## Sending a day to the app
 
 When the traveler asks to send a day's plan to the app ("send Tuesday to the app", "send this Saturday itinerary to my app", `/send-day 2027-10-19`), in any chat including `/plan-stay`, read `prompts/itinerary-instructions.md` in full and write the activities file its "Activities files" section describes: one `days` entry per requested date, each with distinct stable visit ids. Reference existing activities by id. Include new ideas in `activities`. The default patch updates visits individually. Use explicit replacement only when asked to replan a whole date or slot. Never revise the whole trip for this, even with the trip file at hand. Build it in code, validate and stamp it as below, name it `<trip-id>.<date>.activities.json`, and hand it over as a download with one line on what it adds, moves or replaces. If it's unclear which day or which version of the plan, ask once.

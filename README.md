@@ -142,6 +142,18 @@ Or ask: “Send the Santiago plan we just drafted for [date] to my app.”
 
 **Output:** a new `.trip.json` revision. Import it and resolve any conflicts. Use the latest phone export so the chat starts with your current plan.
 
+### Expand a stay or check new events
+
+Attach the latest Traveler export to your trip assistant and ask for either update.
+
+> Expand activities for Puerto Madryn.
+
+> Refresh events for Puerto Madryn.
+
+The first fills gaps in the stay’s unscheduled options. For a week-long stay the planning target is 30–45 choices beyond the itinerary. The second checks local calendars for your dates and flags changes to listings you already have. Import the activities file to add new ideas. Your day plans stay in place.
+
+Run the event refresh when venues release their programs, or about four weeks before arrival and again in the last week. Each check runs when you ask. If nothing new turns up, the assistant replies in chat.
+
 ### Research lodging
 
 **Input:** the latest trip export, the stay to research and any lodging preferences.
