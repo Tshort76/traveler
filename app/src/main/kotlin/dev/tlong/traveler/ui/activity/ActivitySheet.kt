@@ -200,7 +200,10 @@ fun ActivitySheet(
                 val facts = listOfNotNull(record.ref, record.price?.label()).joinToString(" · ")
                 if (facts.isNotBlank()) Text(facts, style = MaterialTheme.typography.bodyMedium)
             } else if (record != null || a.booking?.isOnSite == false) {
-                TextButton(onClick = { onBook(a, visit) }) {
+                OutlinedButton(
+                    onClick = { onBook(a, visit) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
                     TicketIcon(modifier = Modifier.padding(end = 6.dp))
                     Text("Record reservation")
                 }
