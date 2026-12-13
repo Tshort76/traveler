@@ -199,20 +199,19 @@ fun ActivitySheet(
             if (booked) {
                 val facts = listOfNotNull(record.ref, record.price?.label()).joinToString(" · ")
                 if (facts.isNotBlank()) Text(facts, style = MaterialTheme.typography.bodyMedium)
-            } else if (record != null || a.booking?.isOnSite == false) {
-                OutlinedButton(
-                    onClick = { onBook(a, visit) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) {
-                    TicketIcon(modifier = Modifier.padding(end = 6.dp))
-                    Text("Record reservation")
-                }
             }
             val hasPlace = a.place != null || !a.isCustom
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val needsReservation = !booked && (record != null || a.booking?.isOnSite == false)
+            if (hasPlace || needsReservation || visit != null) Row(
+                Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val action = Modifier.weight(1f).heightIn(min = 48.dp)
                 if (hasPlace) OutlinedButton(onClick = {
                     if (!openUrl(context, MapsLinks.open(a.place, a.name, stay?.name))) onMessage("No app can open Google Maps links")
-                }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("🗺️  Maps") }
+                }, modifier = action) { Text("🗺️", style = MaterialTheme.typography.titleLarge) }
+                if (needsReservation) OutlinedButton(onClick = { onBook(a, visit) }, modifier = action) {
+                    TicketIcon()
+                }
                 if (visit != null) {
                     val status = ItemStatus.of(visit.item.status)
                     val reset = status != ItemStatus.PROPOSED
@@ -221,7 +220,7 @@ fun ActivitySheet(
                         session.edit(label) {
                             Edits.setStatus(it, Edits.ItemRef(visit.date, visit.item.id), if (reset) ItemStatus.PROPOSED else ItemStatus.DONE)
                         }
-                    }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(label) }
+                    }, modifier = action) { Text(if (reset) "Undo" else "Done") }
                 }
             }
             HorizontalDivider()
