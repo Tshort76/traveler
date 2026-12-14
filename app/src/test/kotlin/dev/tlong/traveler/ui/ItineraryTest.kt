@@ -1,6 +1,8 @@
 package dev.tlong.traveler.ui
 
 import dev.tlong.traveler.Fixtures
+import dev.tlong.traveler.domain.dates
+import dev.tlong.traveler.ui.overview.timelineDays
 import dev.tlong.traveler.domain.arriveDate
 import dev.tlong.traveler.domain.departDate
 import dev.tlong.traveler.domain.stay
@@ -21,6 +23,27 @@ import org.junit.Test
 class ItineraryTest {
     private val trip = Fixtures.trip("demo.trip.json")
     private val stay = trip.stay("palermo")!!
+
+    @Test
+    fun `trip timeline assigns every day once including both home airport dates`() {
+        val days = trip.timelineDays()
+        assertEquals(trip.dates(), days.map { it.date })
+        assertEquals("palermo", days.first().section)
+        assertEquals("lax-out", days.first().stay.id)
+        assertEquals("madryn", days.last().section)
+        assertEquals("lax-back", days.last().stay.id)
+        val change = days.single { it.date == stay.departDate }
+        assertEquals("san-telmo", change.section)
+        val rows = itineraryRows(trip, change.stay, change.date, leaving = false)
+        assertEquals(1, rows.count { it.glyph == "🚕" })
+        assertEquals(1, rows.count { it.activityId == "teatro-colon" })
+    }
+
+    @Test
+    fun `a compact trip without explicit days still has a full timeline`() {
+        val minimal = Fixtures.trip("minimal.trip.json").copy(days = emptyList())
+        assertEquals(minimal.dates(), minimal.timelineDays().map { it.date })
+    }
 
     @Test
     fun `activities show a needed ticket for unplanned ideas and outstanding repeat visits`() {

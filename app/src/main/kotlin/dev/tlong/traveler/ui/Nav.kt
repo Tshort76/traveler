@@ -44,7 +44,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class OverviewRoute(val tripId: String, val tab: Int = 0)
 @Serializable data class StayRoute(val tripId: String, val stayId: String, val tab: Int = 0)
 @Serializable data class PrepRoute(val tripId: String, val date: String)
-@Serializable data class DayRoute(val tripId: String, val date: String)
+@Serializable data class DayRoute(val tripId: String, val date: String, val fromTimeline: Boolean = false)
 @Serializable data object ImportRoute
 @Serializable data class HistoryRoute(val tripId: String)
 @Serializable data class BookingsRoute(val tripId: String, val date: String? = null)
@@ -66,10 +66,11 @@ class Navigator(private val nav: NavHostController) {
         else trips()
     }
     /**
-     * Back from a day: to its stay's itinerary, with the trip's Stays page under that, whatever led to the
+     * The expanded trip timeline keeps its scroll position on Back. Otherwise return to its stay's itinerary, with the trip's Stays page under that, whatever led to the
      * day (the trips list, the trip's calendar, the app opening on it). A stay already under the day is kept as it was.
      */
     fun backFromDay(tripId: String, stayId: String?) {
+        if (nav.currentBackStackEntry?.toRoute<DayRoute>()?.fromTimeline == true) return back()
         val under = nav.previousBackStackEntry
         if (stayId == null || under?.destination?.hasRoute<StayRoute>() == true && under.toRoute<StayRoute>().stayId == stayId) return back()
         val hasTrips = runCatching { nav.getBackStackEntry<TripsRoute>() }.isSuccess
@@ -87,8 +88,11 @@ class Navigator(private val nav: NavHostController) {
     }
     fun stay(tripId: String, stayId: String, tab: Int = 0) = nav.navigate(StayRoute(tripId, stayId, tab))
     fun prep(tripId: String, date: LocalDate) = nav.navigate(PrepRoute(tripId, date.toString()))
-    fun day(tripId: String, date: String, replace: Boolean = false) = nav.navigate(DayRoute(tripId, date)) {
-        if (replace) nav.currentBackStackEntry?.destination?.id?.let { popUpTo(it) { inclusive = true } }
+    fun day(tripId: String, date: String, replace: Boolean = false, fromTimeline: Boolean = false) {
+        val timeline = fromTimeline || (replace && nav.currentBackStackEntry?.toRoute<DayRoute>()?.fromTimeline == true)
+        nav.navigate(DayRoute(tripId, date, timeline)) {
+            if (replace) nav.currentBackStackEntry?.destination?.id?.let { popUpTo(it) { inclusive = true } }
+        }
     }
     fun history(tripId: String) = nav.navigate(HistoryRoute(tripId))
     fun bookings(tripId: String, date: String) = nav.navigate(BookingsRoute(tripId, date))
