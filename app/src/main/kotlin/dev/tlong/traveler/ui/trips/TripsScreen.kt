@@ -3,7 +3,6 @@ package dev.tlong.traveler.ui.trips
 import android.content.ClipboardManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,15 +64,12 @@ import dev.tlong.traveler.domain.dateRangeLabel
 import dev.tlong.traveler.domain.toDate
 import dev.tlong.traveler.ui.Navigator
 import dev.tlong.traveler.ui.common.LocalContainer
-import dev.tlong.traveler.ui.common.Pill
+import dev.tlong.traveler.domain.destinationDay
 import dev.tlong.traveler.ui.common.SectionTitle
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 val TRIP_MIME_TYPES = arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")
-
-/** The trip under way today, the one the list puts on top and the app opens on. */
-fun List<TripSummary>.underWay(today: LocalDate): TripSummary? = firstOrNull { it.deletedAt == null && !it.archived && it.phase(today) == TripPhase.ACTIVE }
 
 private fun TripSummary.phase(today: LocalDate): TripPhase {
     val s = startDate.toDate() ?: return TripPhase.UPCOMING
@@ -153,29 +149,24 @@ fun TripsScreen(navigator: Navigator) {
             .partition { t -> t.startDate.toDate()?.let { it <= today.plusDays(30) } ?: false }
         val past = live.filter { !it.archived && it.phase(today) == TripPhase.PAST }.sortedByDescending { it.startDate }
         val archived = live.filter { it.archived }
-        // The trip under way goes on top, with its day's plan a tap away.
-        val current = list.underWay(today)
+        fun open(t: TripSummary) {
+            if (t.archived || t.phase(today) != TripPhase.ACTIVE) return navigator.overview(t.id)
+            scope.launch {
+                val day = container.session(t.id)?.trip?.value?.destinationDay(today)
+                if (day != null) navigator.day(t.id, day.date) else navigator.overview(t.id)
+            }
+        }
 
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (current != null) {
-                item(key = "current") {
-                    CurrentTripCard(current,
-                        onOpen = { navigator.overview(current.id) }, onToday = { navigator.day(current.id, today.toString()) }) {
-                        TripMenu(current, onRename = { renaming = current },
-                            onArchive = { scope.launch { container.store.setArchived(current.id, true) } }, onDelete = { delete(current) })
-                    }
-                }
-            }
             fun section(title: String, trips: List<TripSummary>) {
-                val rest = trips.filter { it.id != current?.id }
-                if (rest.isEmpty()) return
+                if (trips.isEmpty()) return
                 item(key = "h-$title") { SectionTitle(title, Modifier.padding(top = 12.dp)) }
-                items(rest, key = { it.id }) { t ->
-                    TripRow(t, today, onOpen = { navigator.overview(t.id) }, onRename = { renaming = t },
+                items(trips, key = { it.id }) { t ->
+                    TripRow(t, today, onOpen = { open(t) }, onRename = { renaming = t },
                         onArchive = { scope.launch { container.store.setArchived(t.id, !t.archived) } }, onDelete = { delete(t) })
                 }
             }
@@ -191,7 +182,7 @@ fun TripsScreen(navigator: Navigator) {
                     }
                 }
                 if (showArchived) items(archived, key = { it.id }) { t ->
-                    TripRow(t, today, onOpen = { navigator.overview(t.id) }, onRename = { renaming = t },
+                    TripRow(t, today, onOpen = { open(t) }, onRename = { renaming = t },
                         onArchive = { scope.launch { container.store.setArchived(t.id, false) } }, onDelete = { delete(t) })
                 }
             }
@@ -202,25 +193,6 @@ fun TripsScreen(navigator: Navigator) {
         RenameDialog(t.title, onDismiss = { renaming = null }) { name ->
             renaming = null
             scope.launch { container.session(t.id)?.edit("Rename trip") { Edits.rename(it, name) } }
-        }
-    }
-}
-
-@Composable
-private fun CurrentTripCard(t: TripSummary, onOpen: () -> Unit, onToday: () -> Unit, menu: @Composable () -> Unit) {
-    Card(
-        onClick = onOpen,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Under way", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                menu()
-            }
-            Text(t.title, style = MaterialTheme.typography.headlineSmall)
-            Text(range(t), style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onToday, modifier = Modifier.padding(top = 4.dp)) { Text("☀️") }
         }
     }
 }
@@ -244,12 +216,19 @@ private fun range(t: TripSummary): String {
 
 @Composable
 private fun TripRow(t: TripSummary, today: LocalDate, onOpen: () -> Unit, onRename: () -> Unit, onArchive: () -> Unit, onDelete: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+    val active = !t.archived && t.phase(today) == TripPhase.ACTIVE
+    Card(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
+        colors = if (active) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            else CardDefaults.cardColors(),
+    ) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(t.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(range(t), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(range(t), style = MaterialTheme.typography.bodySmall,
+                        color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
                     startsIn(t, today)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }

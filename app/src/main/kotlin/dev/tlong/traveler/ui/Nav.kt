@@ -1,19 +1,9 @@
 package dev.tlong.traveler.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import dev.tlong.traveler.ui.trips.underWay
 import java.time.LocalDate
-import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -21,9 +11,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.navigation.NavDestination.Companion.hasRoute
-import dev.tlong.traveler.domain.day
-import dev.tlong.traveler.domain.destinations
-import dev.tlong.traveler.domain.stayOf
 import dev.tlong.traveler.ui.checklist.ChecklistScreen
 import dev.tlong.traveler.ui.overview.NotesScreen
 import dev.tlong.traveler.ui.checklist.TemplateScreen
@@ -58,26 +45,18 @@ import kotlinx.serialization.Serializable
 
 /** Navigation callbacks the screens share, so none of them holds the controller. */
 class Navigator(private val nav: NavHostController) {
-    /** Back one screen; from a day the app opened on, with nothing under it, up to its trip. */
     fun back() {
-        if (nav.previousBackStackEntry != null) { nav.popBackStack(); return }
-        val entry = nav.currentBackStackEntry
-        if (entry?.destination?.hasRoute<DayRoute>() == true) nav.navigate(OverviewRoute(entry.toRoute<DayRoute>().tripId)) { popUpTo(nav.graph.id) { inclusive = true } }
-        else trips()
+        if (nav.previousBackStackEntry != null) nav.popBackStack() else trips()
     }
-    /**
-     * The expanded trip timeline keeps its scroll position on Back. Otherwise return to its stay's itinerary, with the trip's Stays page under that, whatever led to the
-     * day (the trips list, the trip's calendar, the app opening on it). A stay already under the day is kept as it was.
-     */
+    /** Return directly to the trips list or expanded timeline. Other days lead up to their stay. */
     fun backFromDay(tripId: String, stayId: String?) {
         if (nav.currentBackStackEntry?.toRoute<DayRoute>()?.fromTimeline == true) return back()
         val under = nav.previousBackStackEntry
         if (stayId == null || under?.destination?.hasRoute<StayRoute>() == true && under.toRoute<StayRoute>().stayId == stayId) return back()
-        val hasTrips = runCatching { nav.getBackStackEntry<TripsRoute>() }.isSuccess
-        nav.navigate(OverviewRoute(tripId)) { if (hasTrips) popUpTo<TripsRoute>() else popUpTo(nav.graph.id) { inclusive = true } }
+        if (under?.destination?.hasRoute<TripsRoute>() == true) return back()
+        nav.navigate(OverviewRoute(tripId)) { popUpTo<TripsRoute>() }
         nav.navigate(StayRoute(tripId, stayId))
     }
-    /** The list of trips, alone on the stack: the app may have opened on a trip, with nothing under it. */
     fun trips() = nav.navigate(TripsRoute) { popUpTo(nav.graph.id) { inclusive = true } }
     fun overview(tripId: String, replaceStack: Boolean = false) = nav.navigate(OverviewRoute(tripId)) {
         if (replaceStack) popUpTo(TripsRoute)
@@ -108,19 +87,6 @@ class Navigator(private val nav: NavHostController) {
 @Composable
 fun TravelerNav() {
     val container = LocalContainer.current
-    // Where the app opens: today's day of the trip under way, else that trip, else the list. Decided before
-    // anything is drawn, so nothing flashes past. Saved as "", "<trip>" or "<trip> <date>".
-    var opening by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
-        if (opening != null) return@LaunchedEffect
-        val today = LocalDate.now()
-        val id = container.store.summaries.first().underWay(today)?.id?.takeIf { container.pendingImport.value == null }
-        val trip = id?.let { container.session(it)?.trip?.value }
-        val inStay = trip?.day(today.toString())?.let { trip.stayOf(it) }?.let { s -> trip.destinations.any { it.id == s.id } } == true
-        opening = when { id == null -> ""; inStay -> "$id $today"; else -> id }
-    }
-    val start = opening ?: return Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-
     val nav = rememberNavController()
     val navigator = Navigator(nav)
     val pending by container.pendingImport.collectAsStateWithLifecycle()
@@ -130,8 +96,7 @@ fun TravelerNav() {
         if (pending != null && nav.currentBackStackEntry?.destination?.route?.contains("ImportRoute") != true) nav.navigate(ImportRoute)
     }
 
-    val startRoute: Any = start.split(" ").let { p -> when { start.isEmpty() -> TripsRoute; p.size == 2 -> DayRoute(p[0], p[1]); else -> OverviewRoute(start) } }
-    NavHost(nav, startDestination = startRoute) {
+    NavHost(nav, startDestination = TripsRoute) {
         composable<TripsRoute> { TripsScreen(navigator) }
         composable<OverviewRoute> { val r = it.toRoute<OverviewRoute>(); OverviewScreen(r.tripId, navigator, r.tab) }
         composable<StayRoute> { val r = it.toRoute<StayRoute>(); StayScreen(r.tripId, r.stayId, r.tab, navigator) }

@@ -58,6 +58,9 @@ fun Trip.day(date: String): Day? = days.firstOrNull { it.date == date }
 
 fun Trip.stayOf(day: Day): Stay? = stay(day.stayId) ?: day.date.toDate()?.let { stayFor(it) }
 
+fun Trip.destinationDay(date: LocalDate): Day? =
+    day(date.toString())?.takeIf { stayOf(it)?.let(::isHome) == false }
+
 /** Dates of a stay, arrival day through the day before departure (the last day too when it ends the trip). */
 fun Trip.datesOf(stay: Stay): List<LocalDate> = dates().filter { d ->
     val dayStay = day(d.toString())?.stayId?.let { stay(it) } ?: stayFor(d)

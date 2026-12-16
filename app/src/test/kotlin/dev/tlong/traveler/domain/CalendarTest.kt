@@ -27,6 +27,17 @@ class CalendarTest {
     }
 
     @Test
+    fun `opening an active trip needs a day at a destination`() {
+        val trip = Fixtures.iguazu.normalized()
+        val today = LocalDate.parse("2026-11-07")
+        assertEquals("iguazu", trip.destinationDay(today)?.stayId)
+        assertNull(trip.copy(days = emptyList()).destinationDay(today))
+        val home = Stay("home", "Denver", arrive = today.toString(), depart = today.toString())
+        val flight = trip.day(today.toString())!!.copy(stayId = home.id)
+        assertNull(trip.copy(stays = listOf(home) + trip.stays, days = listOf(flight)).destinationDay(today))
+    }
+
+    @Test
     fun `each date belongs to the right stay, travel days to the stay arrived at`() {
         val trip = Fixtures.iguazu
         val cases = mapOf(
