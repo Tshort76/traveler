@@ -3,6 +3,7 @@ package dev.tlong.traveler.ui.trips
 import android.content.ClipboardManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -31,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -54,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,13 +65,14 @@ import dev.tlong.traveler.data.TripSummary
 import dev.tlong.traveler.domain.Edits
 import dev.tlong.traveler.domain.TripPhase
 import dev.tlong.traveler.domain.dateRangeLabel
+import dev.tlong.traveler.domain.destinationDay
 import dev.tlong.traveler.domain.toDate
 import dev.tlong.traveler.ui.Navigator
 import dev.tlong.traveler.ui.common.LocalContainer
-import dev.tlong.traveler.domain.destinationDay
 import dev.tlong.traveler.ui.common.SectionTitle
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 val TRIP_MIME_TYPES = arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")
 
@@ -162,15 +167,15 @@ fun TripsScreen(navigator: Navigator) {
             contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            fun section(title: String, trips: List<TripSummary>) {
+            fun section(title: String?, trips: List<TripSummary>) {
                 if (trips.isEmpty()) return
-                item(key = "h-$title") { SectionTitle(title, Modifier.padding(top = 12.dp)) }
+                if (title != null) item(key = "h-$title") { SectionTitle(title, Modifier.padding(top = 12.dp)) }
                 items(trips, key = { it.id }) { t ->
                     TripRow(t, today, onOpen = { open(t) }, onRename = { renaming = t },
                         onArchive = { scope.launch { container.store.setArchived(t.id, !t.archived) } }, onDelete = { delete(t) })
                 }
             }
-            section("Under way", active)
+            section(null, active)
             section("Upcoming", upcoming)
             section("Planned", planned)
             section("Past", past)
@@ -199,7 +204,7 @@ fun TripsScreen(navigator: Navigator) {
 
 /** "in 13 days" for a trip starting within the Upcoming window; null otherwise. */
 private fun startsIn(t: TripSummary, today: LocalDate): String? {
-    val days = t.startDate.toDate()?.let { java.time.temporal.ChronoUnit.DAYS.between(today, it) } ?: return null
+    val days = t.startDate.toDate()?.let { ChronoUnit.DAYS.between(today, it) } ?: return null
     return when (days) {
         0L -> "starts today"
         1L -> "tomorrow"
@@ -216,23 +221,64 @@ private fun range(t: TripSummary): String {
 
 @Composable
 private fun TripRow(t: TripSummary, today: LocalDate, onOpen: () -> Unit, onRename: () -> Unit, onArchive: () -> Unit, onDelete: () -> Unit) {
-    val active = !t.archived && t.phase(today) == TripPhase.ACTIVE
-    Card(
-        onClick = onOpen,
-        modifier = Modifier.fillMaxWidth(),
-        colors = if (active) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-            else CardDefaults.cardColors(),
-    ) {
+    val start = t.startDate.toDate()
+    if (!t.archived && start != null && t.phase(today) == TripPhase.ACTIVE) {
+        val day = ChronoUnit.DAYS.between(start, today) + 1
+        val total = ChronoUnit.DAYS.between(start, t.endDate.toDate() ?: start) + 1
+        ActiveTripCard(t, day, total, onOpen) { TripMenu(t, onRename, onArchive, onDelete) }
+        return
+    }
+    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(t.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(range(t), style = MaterialTheme.typography.bodySmall,
-                        color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     startsIn(t, today)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
             TripMenu(t, onRename, onArchive, onDelete)
+        }
+    }
+}
+
+@Composable
+private fun ActiveTripCard(t: TripSummary, day: Long, total: Long, onOpen: () -> Unit, menu: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Card(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = colors.primaryContainer),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "●  IN PROGRESS",
+                modifier = Modifier.background(colors.primary, CircleShape).padding(horizontal = 12.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = colors.onPrimary,
+            )
+            Spacer(Modifier.weight(1f))
+            menu()
+        }
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Text(t.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(range(t), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Day $day of $total", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                LinearProgressIndicator(
+                    progress = { day.toFloat() / total },
+                    modifier = Modifier.weight(1f).height(6.dp),
+                    trackColor = colors.primary.copy(alpha = 0.22f),
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
+                )
+            }
         }
     }
 }

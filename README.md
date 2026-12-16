@@ -61,7 +61,7 @@ Tap an activity in the itinerary, the activity list or the day calendar to see i
 
 Use **Schedule → Repeat during stay** to make a visit on each selected weekday from the start date through the stay. For an activity already on the calendar, use **⋮ → Add another visit**. Each visit can have its own time, duration, completion and reservation. The visit selector switches between them.
 
-Bookings, checklists, packing and notes are reached through the trip’s **Planning** tab. Changes save automatically and can be undone. Traveler opens to your trips. Tap a green trip under **Under way** to open today’s calendar. If today has no destination stay, you’ll see the trip overview instead.
+Bookings, checklists, packing and notes are reached through the trip’s **Planning** tab. Changes save automatically and can be undone. Traveler opens to your trips. Trips marked **IN PROGRESS** show the current day and a progress bar. Tap one to open today’s calendar. If today has no destination stay, you’ll see the trip overview instead.
 
 ### The night before
 
