@@ -1,13 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The themed (one-colour) icon: the globe's ring, the front ridge and the pin. -->
+<!-- Themed puffin. Coordinates match the original artwork, inset by 13%. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="3.5" android:pathData="M25.75,56a28.25,28.25 0 1,0 56.5,0a28.25,28.25 0 1,0 -56.5,0z" />
-    <group>
-        <clip-path android:pathData="M24,56a30,30 0 1,0 60,0a30,30 0 1,0 -60,0z" />
-        <path android:fillColor="#FFFFFF" android:pathData="M20,74 L40,52 L50,62 L64,44 L92,72 V92 H20z" />
+    android:viewportWidth="1254" android:viewportHeight="1254">
+    <group android:pivotX="627" android:pivotY="627" android:scaleX="0.74" android:scaleY="0.74">
+        <!-- Bedroll, pack and buckle -->
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M380,370 C250,370 250,202 380,202 H527 Q580,202 602,241 Q536,297 518,370 Z" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+            android:pathData="M310,410 H508 Q453,466 410,550 L374,544 L389,494 L304,473 L287,526 L235,508 Q226,474 310,410 Z
+                M227,545 L276,560 L267,590 L355,611 L365,580 L406,589 Q370,661 358,771 Q120,753 227,545 Z" />
+        <!-- Head, breast and wing -->
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+            android:pathData="M550,493 C512,295 699,153 842,244 Q875,360 824,486 C1060,735 758,1035 455,859 Q345,883 294,838 L366,789 C540,841 727,703 690,622 C663,561 545,559 482,617 Q501,533 550,493 Z
+                M606,395 Q676,190 815,305 Q824,385 790,458 Q673,480 606,395 Z" />
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M390,749 C430,705 603,556 654,634 C683,698 509,791 390,749 Z
+                M885,255 Q1000,303 1038,398 H887 Z M879,433 L941,433 L985,478 Q941,505 864,496 Z
+                M490,893 L548,915 L483,956 Q603,981 582,1016 L466,1048 L406,950 Z
+                M755,907 L813,876 L852,930 Q940,831 989,912 L846,1009 Z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="29" android:strokeLineCap="round"
+            android:pathData="M715,382 Q745,305 779,371" />
     </group>
-    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
-        android:pathData="M64,42 C60,37 57.5,34 57.5,31 a6.5,6.5 0 1,1 13,0 c0,3 -2.5,6 -6.5,11z M61.5,31a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0z" />
 </vector>
