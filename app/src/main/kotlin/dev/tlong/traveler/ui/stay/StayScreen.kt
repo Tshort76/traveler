@@ -271,7 +271,7 @@ internal fun ItineraryDay(trip: Trip, stay: Stay, workPlan: WorkPlan, weather: S
             Text(date.dayOfMonth.toString(), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = colors.primary)
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (isToday) "Today" else date.format(DateTimeFormatter.ofPattern("EEEE")),
+                    if (isToday) "Today" else date.format(DateTimeFormatter.ofPattern("EEEE")), color = colors.primary,
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                 )
                 Text(date.format(DateTimeFormatter.ofPattern("MMMM")), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
@@ -447,7 +447,7 @@ private fun TimelineRow(
             Text(row.glyph, Modifier.width(27.dp), fontSize = 15.sp)
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(row.title, Modifier.weight(1f, fill = false), fontSize = 15.sp, lineHeight = 19.sp)
+                    Text(row.title, Modifier.weight(1f, fill = false), color = colors.primary, fontSize = 15.sp, lineHeight = 19.sp)
                     row.ticket?.let { TicketBadge(it) }
                 }
                 if (suggestion != null) TextButton(onClick = onMove) { Text("Move to $suggestion →") }

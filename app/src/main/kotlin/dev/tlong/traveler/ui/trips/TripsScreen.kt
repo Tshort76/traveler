@@ -231,7 +231,7 @@ private fun TripRow(t: TripSummary, today: LocalDate, onOpen: () -> Unit, onRena
     Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(t.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(t.title, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(range(t), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -263,7 +263,7 @@ private fun ActiveTripCard(t: TripSummary, day: Long, total: Long, onOpen: () ->
             menu()
         }
         Column(Modifier.padding(horizontal = 16.dp)) {
-            Text(t.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(t.title, color = colors.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(range(t), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 16.dp),

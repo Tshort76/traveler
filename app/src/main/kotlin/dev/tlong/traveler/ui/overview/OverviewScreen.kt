@@ -172,7 +172,7 @@ private fun Overview(session: TripSession, navigator: Navigator, initialTab: Int
                         Modifier.clickable(onClickLabel = "All trips", onClick = navigator::trips).heightIn(min = 48.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        Text(if (tab == 0) "Traveler" else trip.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (tab == 0) "Traveler" else trip.title, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 },
                 actions = {
@@ -458,7 +458,7 @@ private fun StayRow(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(stay.name.substringAfterLast(" · "), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text(stay.name.substringAfterLast(" · "), color = colors.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     if (area.isNotBlank()) Text(area, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
                 Bookable.Group.entries.forEach { g -> tally[g]?.let { (booked, planned) -> BookingTally(g, booked, planned) { onBookings(g) } } }
@@ -486,7 +486,7 @@ private fun BookingTally(group: Bookable.Group, booked: Int, planned: Int, onCli
         TicketText(group.glyph(), style = MaterialTheme.typography.labelMedium)
         Text(
             if (done) "✓" else "$booked/$planned", style = MaterialTheme.typography.labelMedium,
-            color = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.primary,
         )
     }
 }

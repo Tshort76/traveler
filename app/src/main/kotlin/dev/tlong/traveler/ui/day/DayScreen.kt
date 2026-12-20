@@ -315,7 +315,7 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
                 TopAppBar(
                     title = {
                         Text(
-                            local?.label() ?: date, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            local?.label() ?: date, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.heightIn(min = 48.dp)
                                 .clickable(onClickLabel = "Overview") { navigator.tripCalendar(trip.id) }
                                 .wrapContentHeight(Alignment.CenterVertically)
@@ -530,7 +530,7 @@ private fun ActionSheet(title: String, subtitle: String?, onDismiss: () -> Unit,
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp)) }
             Spacer(Modifier.height(8.dp))
             actions.forEach { (label, onClick) ->
-                Text(label, style = MaterialTheme.typography.bodyLarge,
+                Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(horizontal = 24.dp).wrapContentHeight(Alignment.CenterVertically))
             }
         }
@@ -552,7 +552,7 @@ private fun NoteCard(note: String?, editing: Boolean, onEdit: () -> Unit, onCanc
                     TextButton(onClick = onCancel) { Text("Cancel") }
                 }
             } else {
-                Text(rich(note!!), style = MaterialTheme.typography.bodyMedium,
+                Text(rich(note!!), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Edit the note", onClick = onEdit))
             }
         }

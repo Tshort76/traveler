@@ -110,6 +110,7 @@ private fun DayCell(pair: NightPair, before: Color?, after: Color?, today: Boole
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 6.dp)) {
             Text(
                 if (showMonth) "${d.dayOfMonth} ${d.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())}" else "${d.dayOfMonth}",
+                color = MaterialTheme.colorScheme.primary,
                 style = if (showMonth) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.clearAndSetSemantics {},
             )

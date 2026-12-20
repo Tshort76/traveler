@@ -143,7 +143,7 @@ fun ChecklistEditor(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(if (showDone) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowRight, null, Modifier.size(20.dp))
-                        Text("Done (${done.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
+                        Text("Done (${done.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 6.dp))
                     }
                 }
                 if (showDone) items(done, key = { it.id }) { item ->
@@ -208,7 +208,7 @@ private fun ItemRow(item: CheckItem, checkable: Boolean, onToggle: () -> Unit, o
                 Text(
                     item.text,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (item.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    color = if (item.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                     textDecoration = if (item.done) TextDecoration.LineThrough else null,
                     modifier = Modifier.weight(1f).clickable(onClick = onEdit).padding(vertical = 10.dp).padding(end = 16.dp),
                 )

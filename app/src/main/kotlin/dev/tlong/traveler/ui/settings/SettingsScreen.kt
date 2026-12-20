@@ -147,7 +147,7 @@ fun SettingsScreen(navigator: Navigator) {
                     var privacy by remember { mutableStateOf(false) }
                     Text(
                         "Everything stays on this phone. ${if (privacy) "Less" else "More…"}",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { privacy = !privacy }.wrapContentHeight(Alignment.CenterVertically),
                     )
                     if (privacy) Text(

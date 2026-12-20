@@ -125,7 +125,7 @@ internal fun PrepDay(session: TripSession, trip: Trip, date: LocalDate, navigato
                         trip.activity(item.activityId)?.let { a ->
                             Text(listOfNotNull(a.categoryTag, a.name).joinToString("  "),
                                 Modifier.fillMaxWidth().clickable { navigator.day(trip.id, date.toString()) }
-                                    .heightIn(min = 48.dp).wrapContentHeight())
+                                    .heightIn(min = 48.dp).wrapContentHeight(), color = palette.primary)
                         }
                     }
                 }
@@ -137,7 +137,7 @@ internal fun PrepDay(session: TripSession, trip: Trip, date: LocalDate, navigato
                             if (booking.booked) wallet = true else navigator.bookings(trip.id, date.toString())
                         }, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(booking.title)
+                                Text(booking.title, color = palette.primary)
                                 Text(booking.ref ?: if (booking.booked) "Confirmed" else if (booking.resolved) "Resolved" else "Review booking",
                                     style = MaterialTheme.typography.labelLarge, color = palette.primary)
                             }

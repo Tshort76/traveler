@@ -326,7 +326,7 @@ fun Activity.marked(booked: Boolean, done: Boolean = false, showRating: Boolean 
 
 /** Green for a booked item's name, otherwise [otherwise]. */
 @Composable
-fun bookedColor(booked: Boolean, otherwise: Color = Color.Unspecified): Color = if (booked) LocalBookedColor.current else otherwise
+fun bookedColor(booked: Boolean): Color = if (booked) LocalBookedColor.current else MaterialTheme.colorScheme.primary
 
 fun starLabel(stars: Int?) = when (stars) { 3 -> "✨ Standout"; 2 -> "⭐ You'll likely enjoy it"; else -> null }
 

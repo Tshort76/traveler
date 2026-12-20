@@ -70,7 +70,7 @@ fun TemplatesScreen(navigator: Navigator) {
             items(templates.orEmpty(), key = { it.id }) { t ->
                 Card(onClick = { navigator.template(t.id) }, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                        Text(t.name, style = MaterialTheme.typography.titleMedium)
+                        Text(t.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                         Text(counts(Checklist(t.items)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
