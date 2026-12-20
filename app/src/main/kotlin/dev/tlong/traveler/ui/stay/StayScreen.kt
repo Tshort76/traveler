@@ -185,23 +185,19 @@ internal fun StayContent(session: TripSession, trip: Trip, stay: Stay, initialTa
                         bulk("Delete ${selection.size}", "Deleted ${selection.size} ${if (selection.size == 1) "activity" else "activities"}") { t, ids -> Edits.deleteActivities(t, ids) }
                     }) { Icon(Icons.Default.Delete, "Delete") }
                 },
-            ) else if (tab == 0) Column(Modifier.statusBarsPadding()) {
+            ) else Column(Modifier.statusBarsPadding()) {
                 DestinationHeader(stay, stay.name.substringAfter(" · "), stay.name.substringBefore(" · ", ""),
-                    navigator::back, label = "Itinerary") {
+                    navigator::back, label = "Stay") {
                     IconButton(onClick = {
                         val next = LocalDate.now(stay.zone).plusDays(1)
                         navigator.prep(trip.id, next.coerceIn(stay.arriveDate, stay.departDate))
                     }) { Text("🌙", style = MaterialTheme.typography.titleLarge) }
-                    TextButton(onClick = { editingNights = true }) {
+                    if (tab == 0) TextButton(onClick = { editingNights = true }) {
                         Text(nightsLabel(stay.nights), color = PostcardInk, maxLines = 1)
                     }
                 }
                 SaveIndicator(saveState, session::retrySave)
-            } else TopAppBar(
-                title = { Text(stay.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { BackButton(navigator) },
-                actions = { SaveIndicator(saveState, session::retrySave) },
-            )
+            }
         },
         floatingActionButton = {
             if (tab == 1 && selection == null) FloatingActionButton(onClick = { overlays.newEntry = NewEntryRequest(stay.id, null, null) }) {

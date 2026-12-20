@@ -48,6 +48,7 @@ class StayTabsTest {
                 StayContent(session, trip, trip.stay("palermo")!!, 1, Navigator(rememberNavController()))
             }
         }
+        compose.onNodeWithText("STAY").assertExists()
         compose.onNodeWithText("2 nights").assertDoesNotExist()
         compose.onNodeWithContentDescription("New entry").assertExists()
         compose.onNodeWithText("Itinerary").performClick()
@@ -58,6 +59,7 @@ class StayTabsTest {
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("2 nights").assertExists()
         compose.onNodeWithText("Activities (", substring = true).performClick()
+        compose.onNodeWithText("STAY").assertExists()
         compose.onNodeWithText("2 nights").assertDoesNotExist()
     }
 }
