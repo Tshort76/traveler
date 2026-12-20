@@ -13,7 +13,6 @@ import androidx.activity.compose.BackHandler
 import dev.tlong.traveler.ui.trips.TRIP_MIME_TYPES
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import dev.tlong.traveler.domain.destinations
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.platform.LocalContext
@@ -49,8 +48,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.ui.res.painterResource
-import dev.tlong.traveler.R
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -317,33 +314,15 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
             Column {
                 TopAppBar(
                     title = {
-                        Column {
-                            Text(
-                                local?.label() ?: date, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.semantics { contentDescription = local?.longLabel() ?: date },
-                            )
-                            if (local != null) stay?.zone?.takeIf { it != ZoneId.systemDefault() }?.let { zone ->
-                                val offset = local.atTime(12, 0).atZone(zone).offset.id.replace("Z", "")
-                                Text("UTC$offset", style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.semantics { contentDescription = "Times are ${shortZone(zone, local)}" })
-                            }
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = { navigator.backFromDay(trip.id, backTo) }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
-                        }
+                        Text(
+                            local?.label() ?: date, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                                .clickable(onClickLabel = "Overview") { navigator.tripCalendar(trip.id) }
+                                .wrapContentHeight(Alignment.CenterVertically)
+                                .semantics { contentDescription = local?.longLabel() ?: date },
+                        )
                     },
                     actions = {
-                        IconButton(onClick = { navigator.tripCalendar(trip.id) }) {
-                            Icon(painterResource(R.drawable.ic_overview), "Overview")
-                        }
-                        backTo?.let { id ->
-                            IconButton(onClick = { navigator.stay(trip.id, id) }) {
-                                Icon(painterResource(R.drawable.ic_suitcase), "Stay")
-                            }
-                        }
                         if (day != null && local != null) Box {
                             IconButton(onClick = { dayMenu = true }) { Icon(Icons.Default.MoreVert, "Day menu") }
                             DropdownMenu(dayMenu, onDismissRequest = { dayMenu = false }) {
