@@ -67,7 +67,6 @@ import dev.tlong.traveler.domain.reservation
 import dev.tlong.traveler.domain.visitMinutes
 import dev.tlong.traveler.ui.common.addToCalendar
 import dev.tlong.traveler.model.Duration
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.heightIn
 import dev.tlong.traveler.model.USER_WONT_DO
@@ -136,10 +135,6 @@ fun ActivitySheet(
                         if (visit != null) {
                             DropdownMenuItem(text = { Text("Open day") }, onClick = { more = false; onGoToDay(visit.date) })
                             DropdownMenuItem(text = { Text("Add another visit") }, onClick = { more = false; onPlace(a, null) })
-                            val drawn = target.drawn.takeIf { visit.item.id == target.visitId }
-                            trip.calendarEntry(visit.date, visit.item, drawn)?.let { entry ->
-                                DropdownMenuItem(text = { Text("Add to calendar") }, onClick = { more = false; addToCalendar(context, entry) })
-                            }
                         }
                         if (!booked && (a.booking == null || a.booking.isOnSite) && record == null) {
                             DropdownMenuItem(text = { Text("Record reservation") }, onClick = { more = false; onBook(a, visit) })
@@ -188,14 +183,14 @@ fun ActivitySheet(
             }
             val hasPlace = a.place != null || !a.isCustom
             val showTicket = record != null || a.booking?.isOnSite == false
-            if (hasPlace || showTicket || visit != null) Row(
+            if (hasPlace || showTicket || visit != null || a.url != null) Row(
                 Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 val action = Modifier.weight(1f).heightIn(min = 48.dp)
-                if (hasPlace) OutlinedButton(onClick = {
+                if (hasPlace) IconButton(onClick = {
                     if (!openUrl(context, MapsLinks.open(a.place, a.name, stay?.name))) onMessage("No app can open Google Maps links")
                 }, modifier = action) { Text("🗺️", style = MaterialTheme.typography.titleLarge) }
-                if (showTicket) OutlinedButton(onClick = { onBook(a, visit) }, modifier = action) {
+                if (showTicket) IconButton(onClick = { onBook(a, visit) }, modifier = action) {
                     TicketIcon(booked = booked)
                 }
                 if (visit != null) {
@@ -203,7 +198,7 @@ fun ActivitySheet(
                     val reset = status != ItemStatus.PROPOSED
                     val label = when (status) { ItemStatus.DONE -> "Undo done"; ItemStatus.SKIPPED -> "Back to planned"; else -> "✓  Mark done" }
                     val done = status == ItemStatus.DONE
-                    OutlinedButton(onClick = {
+                    IconButton(onClick = {
                         session.edit(label) {
                             Edits.setStatus(it, Edits.ItemRef(visit.date, visit.item.id), if (reset) ItemStatus.PROPOSED else ItemStatus.DONE)
                         }
@@ -211,6 +206,17 @@ fun ActivitySheet(
                         if (status == ItemStatus.SKIPPED) Text("↶", style = MaterialTheme.typography.titleLarge)
                         else CompletionMark(done)
                     }
+                    val drawn = target.drawn.takeIf { visit.item.id == target.visitId }
+                    trip.calendarEntry(visit.date, visit.item, drawn)?.let { entry ->
+                        IconButton(onClick = { addToCalendar(context, entry) }, modifier = action) {
+                            Icon(androidx.compose.ui.res.painterResource(dev.tlong.traveler.R.drawable.ic_calendar_add), "Add to calendar")
+                        }
+                    }
+                }
+                a.url?.let { url ->
+                    IconButton(onClick = {
+                        if (!openUrl(context, url)) onMessage("No app can open this link")
+                    }, modifier = action) { Text("🔗", style = MaterialTheme.typography.titleLarge) }
                 }
             }
             if (booked) {
@@ -256,8 +262,6 @@ fun ActivitySheet(
                 HorizontalDivider()
                 facts.forEach { (k, v) -> LabeledText(k, v) }
             }
-            a.url?.let { url -> IconButton(onClick = { openUrl(context, url) }) { Text("🔗", style = MaterialTheme.typography.titleLarge) } }
-
             HorizontalDivider()
             OutlinedTextField(
                 note, { note = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth(), minLines = 2,
