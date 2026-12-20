@@ -1,15 +1,12 @@
 package dev.tlong.traveler.ui.overview
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,9 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import dev.tlong.traveler.domain.Bookable
 import dev.tlong.traveler.domain.DayLoad
-import dev.tlong.traveler.domain.bookables
 import dev.tlong.traveler.domain.calendarRows
 import dev.tlong.traveler.domain.NightPair
 import dev.tlong.traveler.domain.dayLoads
@@ -39,10 +34,8 @@ import dev.tlong.traveler.domain.destinations
 import dev.tlong.traveler.domain.end
 import dev.tlong.traveler.domain.label
 import dev.tlong.traveler.domain.nightPairs
-import dev.tlong.traveler.domain.nights
 import dev.tlong.traveler.domain.start
 import dev.tlong.traveler.model.Trip
-import dev.tlong.traveler.ui.common.modeEmoji
 import dev.tlong.traveler.ui.theme.LocalStayColors
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -86,38 +79,6 @@ fun StayCalendar(trip: Trip, tint: Map<String, Color>, today: LocalDate, modifie
                     val pair = d?.let { pairs[it] }
                     if (pair == null) Box(Modifier.weight(1f))
                     else DayCell(pair, tint[pair.before?.id], tint[pair.after?.id], d == today, d == trip.start || d.dayOfMonth == 1, loads[d.toString()], Modifier.weight(1f)) { onDay(d) }
-                }
-            }
-        }
-    }
-}
-
-/** The calendar's color key with booked/required lodging and travel for each stay. */
-@Composable
-fun StayKey(trip: Trip, tint: Map<String, Color>, modifier: Modifier = Modifier) {
-    val logistics = remember(trip) {
-        trip.bookables().filter { it.group == Bookable.Group.LOGISTICS && !it.resolved }
-            .sortedBy { it.type.ordinal }.groupBy { it.stayId }
-    }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        trip.destinations.forEachIndexed { i, s ->
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(tint.getValue(s.id)))
-                    Text("${i + 1} ${s.name} · ${s.nights}n", style = MaterialTheme.typography.labelMedium)
-                }
-                val byMode = logistics[s.id].orEmpty().groupBy { booking ->
-                    if (booking.type == Bookable.Type.GROUND && booking.kind == Bookable.Kind.TRANSFER) {
-                        modeEmoji(booking.glyph)
-                    } else {
-                        booking.type.glyph
-                    }
-                }
-                byMode.forEach { (glyph, bookings) ->
-                    Text(
-                        "$glyph ${bookings.count { it.booked }}/${bookings.size}",
-                        style = MaterialTheme.typography.labelMedium,
-                    )
                 }
             }
         }

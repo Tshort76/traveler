@@ -48,7 +48,7 @@ class Navigator(private val nav: NavHostController) {
     fun back() {
         if (nav.previousBackStackEntry != null) nav.popBackStack() else trips()
     }
-    /** Return directly to the trips list or expanded timeline. Other days lead up to their stay. */
+    /** Return directly to the trips list or trip calendar. Other days lead up to their stay. */
     fun backFromDay(tripId: String, stayId: String?) {
         if (nav.currentBackStackEntry?.toRoute<DayRoute>()?.fromTimeline == true) return back()
         val under = nav.previousBackStackEntry
@@ -61,8 +61,8 @@ class Navigator(private val nav: NavHostController) {
     fun overview(tripId: String, replaceStack: Boolean = false) = nav.navigate(OverviewRoute(tripId)) {
         if (replaceStack) popUpTo(TripsRoute)
     }
-    /** The trip page on its Calendar tab, in place of the trip page already on the stack. */
-    fun tripCalendar(tripId: String) = nav.navigate(OverviewRoute(tripId, tab = 2)) {
+    /** The combined calendar and stays page, in place of the trip page already on the stack. */
+    fun tripCalendar(tripId: String) = nav.navigate(OverviewRoute(tripId)) {
         popUpTo<OverviewRoute> { inclusive = true }
     }
     fun stay(tripId: String, stayId: String, tab: Int = 0) = nav.navigate(StayRoute(tripId, stayId, tab))

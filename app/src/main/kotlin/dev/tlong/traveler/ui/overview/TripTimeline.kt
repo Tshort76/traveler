@@ -1,14 +1,5 @@
 package dev.tlong.traveler.ui.overview
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.unit.dp
 import dev.tlong.traveler.domain.dates
 import dev.tlong.traveler.domain.day
 import dev.tlong.traveler.domain.destinations
@@ -35,25 +26,5 @@ internal fun Trip.timelineDays(): List<TimelineDay> {
             else -> owner
         }
         TimelineDay(date, owner, section.id)
-    }
-}
-
-@Composable
-internal fun ExpandButton(expanded: Boolean, all: Boolean = false, onClick: () -> Unit) {
-    val color = MaterialTheme.colorScheme.primary
-    IconButton(onClick = onClick) {
-        Canvas(Modifier.size(24.dp)) {
-            fun chevron(y: Float) {
-                val dy = if (expanded) -2.5.dp.toPx() else 2.5.dp.toPx()
-                val point = Offset(center.x, y + dy)
-                for (side in listOf(-1, 1)) {
-                    drawLine(color, Offset(center.x + side * 5.dp.toPx(), y - dy), point, 2.dp.toPx(), StrokeCap.Round)
-                }
-            }
-            if (all) {
-                chevron(center.y - 3.5.dp.toPx())
-                chevron(center.y + 3.5.dp.toPx())
-            } else chevron(center.y)
-        }
     }
 }

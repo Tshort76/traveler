@@ -1,11 +1,9 @@
 package dev.tlong.traveler.ui.overview
 
 import dev.tlong.traveler.ui.common.TicketText
-import dev.tlong.traveler.ui.common.EarlierRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.width
 import dev.tlong.traveler.domain.Bookable
 import dev.tlong.traveler.domain.dueToBook
@@ -37,7 +35,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.sizeIn
@@ -79,26 +76,17 @@ import dev.tlong.traveler.domain.Edits
 import dev.tlong.traveler.domain.bookables
 import dev.tlong.traveler.ui.bookings.glyph
 import dev.tlong.traveler.domain.Export
-import dev.tlong.traveler.domain.TripPhase
 import dev.tlong.traveler.domain.tallyByStay
 import dev.tlong.traveler.domain.arriveDate
 import dev.tlong.traveler.domain.dateRangeLabel
 import dev.tlong.traveler.domain.departDate
 import dev.tlong.traveler.domain.end
 import dev.tlong.traveler.domain.nights
-import dev.tlong.traveler.domain.phase
 import dev.tlong.traveler.domain.shortLabel
 import dev.tlong.traveler.domain.start
 import dev.tlong.traveler.domain.stay
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListState
-import dev.tlong.traveler.domain.WorkPlan
-import dev.tlong.traveler.ui.activity.ActivityTarget
-import dev.tlong.traveler.ui.activity.rememberOverlays
-import dev.tlong.traveler.ui.activity.OverlayHost
-import dev.tlong.traveler.ui.bookings.planningPrefs
-import dev.tlong.traveler.ui.stay.ItineraryDay
-import dev.tlong.traveler.ui.stay.rememberStayWeather
 import dev.tlong.traveler.model.Link
 import dev.tlong.traveler.model.Stay
 import dev.tlong.traveler.model.Transfer
@@ -156,26 +144,12 @@ private fun Overview(session: TripSession, navigator: Navigator, initialTab: Int
     var editingLink by remember { mutableStateOf<LinkTarget?>(null) }
     var wallet by rememberSaveable { mutableStateOf(false) }
     var showLinks by remember { mutableStateOf(false) }
-    var showEarlier by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     // A stay card's 🧳 tally opens the Bookings tab filtered to that stay.
     var focusStay by rememberSaveable { mutableStateOf<String?>(null) }
     val due = remember(trip) { trip.dueToBook().any { it.group == Bookable.Group.LOGISTICS } }
     val today = LocalDate.now()
-    val work by session.work.collectAsStateWithLifecycle()
-    val overlays = rememberOverlays()
-    val prefs = planningPrefs(trip.id)
-    val stops = remember(trip) { trip.destinations.map { it.id }.toSet() }
-    val days = remember(trip) { trip.timelineDays() }
-    var expanded by remember(prefs, stops) {
-        mutableStateOf(prefs.getStringSet("expandedStays", emptySet()).orEmpty().intersect(stops))
-    }
-    fun expand(ids: Set<String>) {
-        expanded = ids
-        prefs.edit().putStringSet("expandedStays", ids).apply()
-    }
     val routeState = rememberLazyListState()
-    val calendarState = rememberLazyListState()
     val openDay = { date: String -> navigator.day(trip.id, date, fromTimeline = true) }
     val changes = remember(trip, base) { session.localChangeCount() }
 
@@ -244,15 +218,13 @@ private fun Overview(session: TripSession, navigator: Navigator, initialTab: Int
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (tab == 0) TripHeading(trip, expanded == stops) {
-                expand(if (expanded == stops) emptySet() else stops)
-                routeState.requestScrollToItem(0)
+            if (tab == 0) TripHeading(trip) {
+                scope.launch { routeState.scrollToItem(1) }
             }
             PrimaryTabRow(selectedTabIndex = tab) {
-                Tab(tab == 0, onClick = { tab = 0 }, text = { Text("Stays") })
+                Tab(tab == 0, onClick = { tab = 0 }, text = { Text("Calendar & stays") })
                 // Red while lodging or travel is due to book this week; events have their own page.
                 Tab(tab == 1, onClick = { tab = 1; focusStay = null }, text = { Text("Planning", color = if (due) MaterialTheme.colorScheme.error else Color.Unspecified) })
-                Tab(tab == 2, onClick = { tab = 2 }, text = { Text("Calendar") })
             }
             // Planning: the trip-wide pages a tap away, then lodging and travel to book.
             if (tab == 1) key(focusStay) {
@@ -266,28 +238,18 @@ private fun Overview(session: TripSession, navigator: Navigator, initialTab: Int
                     )
                 })
             }
-            else if (tab == 2) LazyColumn(
-                Modifier.fillMaxSize(), state = calendarState, contentPadding = PaddingValues(vertical = 12.dp),
-            ) {
-                item("calendar") { TripInfoCard(trip, today) { navigator.day(trip.id, it.toString()) } }
-            } else StaysTimeline(
-                trip, days, today, work, routeState, expanded, showEarlier,
-                onEarlier = { showEarlier = !showEarlier },
-                onExpand = { id ->
-                    if (!routeState.canScrollBackward) routeState.requestScrollToItem(0)
-                    expand(if (id in expanded) expanded - id else expanded + id)
-                },
+            else StaysTimeline(
+                trip, today, routeState,
                 onStay = { navigator.stay(trip.id, it) },
                 onBookings = { id, group ->
                     if (group == Bookable.Group.EVENTS) navigator.events(trip.id, id)
                     else { focusStay = id; tab = 1 }
                 },
-                onDay = openDay, onActivity = { overlays.detail = it },
+                onDay = openDay,
             )
         }
     }
 
-    OverlayHost(session, trip, overlays, snackbar, onGoToDay = openDay)
     if (wallet) dev.tlong.traveler.ui.wallet.ReservationWallet(trip, null) { wallet = false }
     if (renaming) RenameDialog(trip.title, onDismiss = { renaming = false }) { name ->
         renaming = false
@@ -363,33 +325,20 @@ private fun LinkDialog(current: Link?, onDismiss: () -> Unit, onSave: (Link?) ->
 
 @Composable
 private fun StaysTimeline(
-    trip: Trip, days: List<TimelineDay>, today: LocalDate, work: WorkPlan, state: LazyListState,
-    expanded: Set<String>, showEarlier: Boolean, onEarlier: () -> Unit, onExpand: (String) -> Unit,
+    trip: Trip, today: LocalDate, state: LazyListState,
     onStay: (String) -> Unit, onBookings: (String, Bookable.Group) -> Unit,
-    onDay: (String) -> Unit, onActivity: (ActivityTarget) -> Unit,
+    onDay: (String) -> Unit,
 ) {
-    val active = trip.phase(today) == TripPhase.ACTIVE
-    val currentDay = days.find { it.date == today }
-    val current = trip.stays.indexOfFirst { it.id == currentDay?.section }
-    val visible = days.filter { it.section in expanded && (!active || showEarlier || it.date >= today) }
-    val byStay = visible.groupBy { it.stay }
-    val detailedDates = visible.mapTo(mutableSetOf()) { it.date.toString() }
-    val weather = byStay.mapValues { (stay, group) ->
-        key(stay.id) { rememberStayWeather(stay, group.map { it.date }, today) }
-    }
+    val tint = rememberStayTints(trip)
+    val current = remember(trip, today) { trip.timelineDays().find { it.date == today }?.section }
     LazyColumn(
         Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp),
     ) {
         val numbers = trip.destinations.mapIndexed { i, stay -> stay.id to i + 1 }.toMap()
         val tallies = trip.bookables().tallyByStay()
-        val finished = trip.stays.take(current.coerceAtLeast(0)).count { it.id in numbers }
-        val earlier = if (currentDay?.section in expanded) days.count { it.date < today } else 0
-        if (earlier > 0 || finished > 0) item("past-stays") {
-            EarlierRow(if (earlier > 0) earlier else finished, if (earlier > 0) "day" else "stay", showEarlier, onEarlier)
-        }
-        val route = if (showEarlier || current <= 0 || currentDay?.stay == trip.stays.first()) trip.stays
-            else trip.stays.drop(current)
-        val legsByStop = trip.transfers.filterNot { it.date in detailedDates || (active && !showEarlier && it.date < today.toString()) }.groupBy { it.from to it.to }
+        item("calendar") { StayCalendar(trip, tint, today) { onDay(it.toString()) } }
+        val route = trip.stays
+        val legsByStop = trip.transfers.groupBy { it.from to it.to }
         var firstStop = true
         route.forEachIndexed { i, stay ->
             val next = route.getOrNull(i + 1)
@@ -398,19 +347,12 @@ private fun StaysTimeline(
             val first = firstStop
             if (number != null) item("stay-${stay.id}") {
                 StayRow(
-                    stay, number, stay == trip.stays.getOrNull(current), tallies[stay.id].orEmpty(),
+                    stay, number, stay.id == current, tallies[stay.id].orEmpty(),
                     first = first,
                     last = legs.isEmpty() && next?.id !in numbers,
-                    expanded = stay.id in expanded,
-                    onExpand = { onExpand(stay.id) },
+                    tint = tint.getValue(stay.id),
                     onBookings = { onBookings(stay.id, it) },
                 ) { onStay(stay.id) }
-            }
-            byStay[stay].orEmpty().forEach { d ->
-                item("date-${d.date}") {
-                    ItineraryDay(trip, stay, work, weather.getValue(stay), d.date, d.date == today,
-                        leaving = false, onClick = { onDay(d.date.toString()) }, onActivity = onActivity)
-                }
             }
             if (number != null || legs.isNotEmpty()) firstStop = false
             if (next == null) return@forEachIndexed
@@ -420,18 +362,9 @@ private fun StaysTimeline(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun TripInfoCard(trip: Trip, today: LocalDate, onDay: (LocalDate) -> Unit) {
-    val image by rememberCachedImage(trip.tripMap?.imageUrl)
-    val tint = rememberStayTints(trip)
-    Card {
-        Column {
-            Column(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                StayCalendar(trip, tint, today, onDay = onDay)
-                Box(Modifier.padding(horizontal = 12.dp)) { StayKey(trip, tint) }
+        item("map") {
+            val image by rememberCachedImage(trip.tripMap?.imageUrl)
+            Column {
                 image?.let { bmp ->
                     Image(bmp, "Supplied overview image of the trip", Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
                     trip.tripMap?.attribution?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -451,7 +384,7 @@ private fun dateSpan(start: LocalDate, end: LocalDate): String = when {
 }
 
 @Composable
-private fun TripHeading(trip: Trip, expanded: Boolean, toggle: () -> Unit) {
+private fun TripHeading(trip: Trip, onStays: () -> Unit) {
     val nights = ChronoUnit.DAYS.between(trip.start, trip.end).toInt()
     val count = trip.destinations.size
     val dates = dateSpan(trip.start, trip.end) + if (trip.start.year == trip.end.year) " ${trip.end.year}" else ""
@@ -467,7 +400,7 @@ private fun TripHeading(trip: Trip, expanded: Boolean, toggle: () -> Unit) {
                 if (demo) Text("DEMO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
         }
-        if (count > 0) ExpandButton(expanded, all = true, onClick = toggle)
+        if (count > 0) TextButton(onClick = onStays) { Text("Stays ↓") }
     }
 }
 
@@ -513,13 +446,13 @@ private fun TravelLeg(leg: Transfer, next: Stay, first: Boolean, last: Boolean) 
 @Composable
 private fun StayRow(
     stay: Stay, number: Int, current: Boolean, tally: Map<Bookable.Group, Pair<Int, Int>>,
-    first: Boolean, last: Boolean, expanded: Boolean, onExpand: () -> Unit, onBookings: (Bookable.Group) -> Unit, onClick: () -> Unit,
+    first: Boolean, last: Boolean, tint: Color, onBookings: (Bookable.Group) -> Unit, onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val area = stay.name.substringBeforeLast(" · ", "").ifBlank { stay.region.orEmpty() }
     RouteRow(first, last, {
-        Box(Modifier.sizeIn(minWidth = 24.dp, minHeight = 24.dp).background(colors.primary, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-            Text("$number", style = MaterialTheme.typography.labelMedium, color = colors.onPrimary)
+        Box(Modifier.sizeIn(minWidth = 24.dp, minHeight = 24.dp).background(tint, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+            Text("$number", style = MaterialTheme.typography.labelMedium, color = colors.onSurface)
         }
     }) {
         Column(
@@ -532,7 +465,7 @@ private fun StayRow(
                     if (area.isNotBlank()) Text(area, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
                 Bookable.Group.entries.forEach { g -> tally[g]?.let { (booked, planned) -> BookingTally(g, booked, planned) { onBookings(g) } } }
-                ExpandButton(expanded, onClick = onExpand)
+                Text(" ›", style = MaterialTheme.typography.titleLarge, color = colors.primary)
             }
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(

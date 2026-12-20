@@ -7,7 +7,7 @@ Traveler is a single-user, offline-first Android app (Compose, Material 3). The 
 
 - Illustrated destination headers use bundled artwork and serif place names. Keep the same stay banner on Itinerary and Activities. Keep the day calendar compact. The moon opens day preparation. Its glyph row opens Day, Plan, Wallet and Packing.
 - The overview title opens All trips. Keep the extra list icon out of the title bar.
-- Stays uses a double chevron for the full itinerary and a single chevron per destination. Remember expansion per trip. A travel date appears once, with flights out and home included.
+- Calendar dates open days. The numbered stay summaries double as the calendar key and open stay details. Keep transfers between stops and the full itinerary inside each stay.
 - Show the tappable night count only on Itinerary. The floating + on Activities adds an activity.
 - Itinerary days share one surface with their events. Use a large green day number, right-aligned weather and an inset divider. Keep flexible and timed events on one continuous line. Shade only the line during work hours and use amber for timed personal events that overlap work. Label seasonal values “Typical”.
 - Activities keep a compact list with a result count, sorting and a filter sheet for category, duration and weather needs.
