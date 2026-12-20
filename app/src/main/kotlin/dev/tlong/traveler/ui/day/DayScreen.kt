@@ -49,7 +49,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.ui.res.painterResource
 import dev.tlong.traveler.R
 import androidx.compose.material.icons.filled.Add
@@ -342,7 +341,7 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
                         }
                         backTo?.let { id ->
                             IconButton(onClick = { navigator.stay(trip.id, id) }) {
-                                Icon(Icons.Default.LocationOn, "Stay")
+                                Icon(painterResource(R.drawable.ic_suitcase), "Stay")
                             }
                         }
                         if (day != null && local != null) Box {
