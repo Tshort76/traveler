@@ -272,12 +272,22 @@ fun NewEntryDialog(where: String, onDismiss: () -> Unit, onCreate: (name: String
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun EditActivityDialog(activity: Activity, onDismiss: () -> Unit, onSave: (Activity) -> Unit) {
+fun EditActivityDialog(activity: Activity, booked: Boolean, onDismiss: () -> Unit, onSave: (Activity, Boolean?) -> Unit) {
     var name by remember { mutableStateOf(activity.name) }
     var short by remember { mutableStateOf(activity.short.orEmpty()) }
     var detail by remember { mutableStateOf(activity.detail.joinToString("\n\n")) }
     var why by remember { mutableStateOf(activity.why.orEmpty()) }
-    var place by remember { mutableStateOf(activity.place?.query ?: activity.place?.name.orEmpty()) }
+    val originalPlace = activity.place
+    fun locationText(p: Place?): String = when {
+        p?.hasCoordinates == true -> "${p.lat}, ${p.lng}"
+        else -> p?.query ?: p?.mapsUrl ?: p?.name ?: p?.address.orEmpty()
+    }
+    var location by remember { mutableStateOf(originalPlace) }
+    var place by remember { mutableStateOf(locationText(originalPlace)) }
+    var pinning by remember { mutableStateOf(false) }
+    var url by remember { mutableStateOf(activity.url.orEmpty()) }
+    val required = activity.booking?.isOnSite == false
+    var reserve by remember { mutableStateOf(required) }
     var minutes by remember { mutableStateOf(activity.duration?.minutes?.toString().orEmpty()) }
     var tag by remember { mutableStateOf(activity.categoryTag) }
     var tagChanged by remember { mutableStateOf(false) }
@@ -286,18 +296,17 @@ fun EditActivityDialog(activity: Activity, onDismiss: () -> Unit, onSave: (Activ
     var outdoor by remember { mutableStateOf(activity.outdoor) }
 
     fun build(): Activity {
-        val placeChanged = place != (activity.place?.query ?: activity.place?.name.orEmpty())
         val newPlace = when {
-            !placeChanged -> activity.place
+            place == locationText(location) -> location
             place.isBlank() -> null
-            else -> (activity.place ?: Place()).copy(query = place.trim(), lat = null, lng = null, placeId = null, mapsUrl = null)
+            else -> Place(query = place.trim())
         }
         val mins = minutes.toIntOrNull()
         val duration = if (mins == activity.duration?.minutes) activity.duration else mins?.let { (activity.duration ?: Duration()).copy(minutes = it) }
         return activity.copy(
             name = name, short = short.ifEmpty { null }, why = why.ifEmpty { null },
             detail = if (detail == activity.detail.joinToString("\n\n")) activity.detail else detail.split(Regex("\\n\\s*\\n")).filter { it.isNotBlank() },
-            place = newPlace, duration = duration, tag = if (tagChanged) tag else activity.tag, outdoor = outdoor,
+            place = newPlace, url = url.trim().ifBlank { null }, duration = duration, tag = if (tagChanged) tag else activity.tag, outdoor = outdoor,
             weatherNeeds = weatherNeeds, dayTrip = dayTrip,
         )
     }
@@ -308,7 +317,7 @@ fun EditActivityDialog(activity: Activity, onDismiss: () -> Unit, onSave: (Activ
                 TopAppBar(
                     title = { Text("Edit") },
                     navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Cancel editing") } },
-                    actions = { TextButton(onClick = { onSave(build()) }, enabled = name.isNotBlank()) { Text("Save") } },
+                    actions = { TextButton(onClick = { onSave(build(), reserve.takeIf { !booked && it != required }) }, enabled = name.isNotBlank()) { Text("Save") } },
                 )
             }) { padding ->
                 Column(
@@ -316,10 +325,18 @@ fun EditActivityDialog(activity: Activity, onDismiss: () -> Unit, onSave: (Activ
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     OutlinedTextField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
+                    if (!booked) FilterChip(reserve, onClick = { reserve = !reserve }, label = { Text("Needs a reservation") })
+                    OutlinedTextField(url, { url = it }, label = { Text("Link") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(place, { place = it }, label = { Text("Location") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    TextButton(onClick = { pinning = true }) { Text("Set from Maps link or coordinates") }
+                    if (pinning) LocationDialog(name, onDismiss = { pinning = false }) { at, link ->
+                        location = Place(lat = at.lat, lng = at.lng, mapsUrl = link)
+                        place = locationText(location)
+                        pinning = false
+                    }
                     OutlinedTextField(short, { short = it }, label = { Text("In a few words") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(detail, { detail = it }, label = { Text("What you do (blank line between paragraphs)") }, minLines = 4, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(why, { why = it }, label = { Text("Why") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(place, { place = it }, label = { Text("Place for Google Maps") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(
                         minutes, { minutes = it.filter(Char::isDigit) }, label = { Text("Minutes it takes (estimate)") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),

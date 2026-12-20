@@ -6,6 +6,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import dev.tlong.traveler.ui.activity.EditActivityDialog
+import org.junit.Assert.assertEquals
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import dev.tlong.traveler.Fixtures
@@ -33,6 +36,26 @@ class StayTabsTest {
 
     @Test fun stayLengthOnlyOnItineraryLight() = checkTabs(false)
     @Test fun stayLengthOnlyOnItineraryDark() = checkTabs(true)
+
+    @Test fun saveActivityDetailsTogether() {
+        val activity = Fixtures.trip("demo.trip.json").activities.first().copy(booking = null)
+        var saved = activity
+        var reserve: Boolean? = null
+        compose.setContent {
+            TravelerTheme(false) {
+                EditActivityDialog(activity, false, {}) { edit, needed -> saved = edit; reserve = needed }
+            }
+        }
+        compose.onNodeWithText("Needs a reservation").performClick()
+        compose.onNodeWithText("Link").performTextReplacement("https://example.org")
+        compose.onNodeWithText("Location").performTextReplacement("Plaza de Mayo")
+        compose.onNodeWithText("Save").performClick()
+        compose.runOnIdle {
+            assertEquals(true, reserve)
+            assertEquals("https://example.org", saved.url)
+            assertEquals("Plaza de Mayo", saved.place?.query)
+        }
+    }
 
     private fun checkTabs(dark: Boolean) {
         val trip = Fixtures.trip("demo.trip.json")

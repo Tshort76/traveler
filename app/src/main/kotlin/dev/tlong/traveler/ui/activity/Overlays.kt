@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import dev.tlong.traveler.data.TripSession
+import dev.tlong.traveler.domain.isBooked
 import dev.tlong.traveler.domain.Edits
 import dev.tlong.traveler.domain.activity
 import dev.tlong.traveler.domain.label
@@ -120,9 +121,12 @@ fun OverlayHost(
 
     overlays.editing?.let { id ->
         val a = trip.activity(id) ?: return@let
-        EditActivityDialog(a, onDismiss = { overlays.editing = null }) { updated ->
+        EditActivityDialog(a, trip.isBooked(a), onDismiss = { overlays.editing = null }) { updated, reserve ->
             overlays.editing = null
-            if (session.edit("Edit ${a.name}") { t -> Edits.updateActivity(t, id) { updated } }) undoable("Saved your changes to “${updated.name}”")
+            if (session.edit("Edit ${a.name}") { t ->
+                    val edited = Edits.updateActivity(t, id) { updated }
+                    if (reserve == null) edited else Edits.setNeedsReservation(edited, id, reserve)
+                }) undoable("Saved your changes to “${updated.name}”")
         }
     }
 

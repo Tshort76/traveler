@@ -9,7 +9,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import dev.tlong.traveler.model.Commitment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -59,7 +58,6 @@ import dev.tlong.traveler.domain.rateLabel
 import dev.tlong.traveler.domain.placementsOf
 import dev.tlong.traveler.domain.stay
 import dev.tlong.traveler.model.Activity
-import dev.tlong.traveler.model.Place
 import dev.tlong.traveler.model.ItemStatus
 import dev.tlong.traveler.model.Slot
 import dev.tlong.traveler.model.Trip
@@ -74,7 +72,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.heightIn
 import dev.tlong.traveler.model.USER_WONT_DO
 import dev.tlong.traveler.ui.common.starLabel
-import dev.tlong.traveler.ui.overview.UrlDialog
 import dev.tlong.traveler.ui.common.LabeledText
 import dev.tlong.traveler.ui.common.Pill
 import dev.tlong.traveler.domain.categoryTag
@@ -113,8 +110,6 @@ fun ActivitySheet(
     val stay = trip.stay(a.stayId)
     var note by remember(activityId) { mutableStateOf(a.userNote.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
-    var editingLink by remember { mutableStateOf(false) }
-    var editingPlace by remember { mutableStateOf(false) }
     val currentNote by rememberUpdatedState(note)
     // The note is saved when the sheet closes, as one undoable edit rather than one per keystroke.
     DisposableEffect(activityId) {
@@ -156,15 +151,6 @@ fun ActivitySheet(
                                 session.edit(if (on) "Clear $label" else label) { Edits.setUserStatus(it, a.id, status.takeUnless { on }) }
                             })
                         }
-                        if (!trip.isBooked(a)) {
-                            val reserve = a.booking == null || a.booking.isOnSite
-                            DropdownMenuItem(text = { Text(if (reserve) "Needs a reservation" else "No reservation needed") }, onClick = {
-                                more = false
-                                session.edit(if (reserve) "Needs a reservation" else "No reservation needed") { Edits.setNeedsReservation(it, a.id, reserve) }
-                            })
-                        }
-                        DropdownMenuItem(text = { Text(if (a.place?.hasCoordinates == true) "Fix location" else "Set location") }, onClick = { more = false; editingPlace = true })
-                        DropdownMenuItem(text = { Text(if (a.url == null) "Add link" else "Edit link") }, onClick = { more = false; editingLink = true })
                         DropdownMenuItem(text = { Text("Delete", color = MaterialTheme.colorScheme.error) }, onClick = { more = false; confirmDelete = true })
                     }
                 }
@@ -239,16 +225,6 @@ fun ActivitySheet(
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (editingPlace) LocationDialog(a.name, onDismiss = { editingPlace = false }) { at, link ->
-                editingPlace = false
-                session.edit("Set location") {
-                    Edits.updateActivity(it, activityId) { x -> x.copy(place = (x.place ?: Place()).copy(
-                        lat = at.lat, lng = at.lng, placeId = null, query = null,
-                        mapsUrl = link ?: "https://www.google.com/maps/search/?api=1&query=${at.lat},${at.lng}",
-                    )) }
-                }
-            }
-
             a.detail.forEach { Text(rich(it), style = MaterialTheme.typography.bodyLarge) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (a.isCustom) Pill("Your entry")
@@ -281,10 +257,6 @@ fun ActivitySheet(
                 facts.forEach { (k, v) -> LabeledText(k, v) }
             }
             a.url?.let { url -> IconButton(onClick = { openUrl(context, url) }) { Text("🔗", style = MaterialTheme.typography.titleLarge) } }
-            if (editingLink) UrlDialog("Link for ${a.name}", "The venue, tour or booking page.", a.url, onDismiss = { editingLink = false }) { url ->
-                editingLink = false
-                session.edit("Edit link") { Edits.updateActivity(it, activityId) { x -> x.copy(url = url) } }
-            }
 
             HorizontalDivider()
             OutlinedTextField(
@@ -334,7 +306,7 @@ private fun CompletionMark(done: Boolean) {
 
 /** Takes what Google Maps lets you copy (a shared link or a pin's coordinates) and finds the coordinates in it. */
 @Composable
-private fun LocationDialog(name: String, onDismiss: () -> Unit, onSave: (MapsLocation.LatLng, String?) -> Unit) {
+internal fun LocationDialog(name: String, onDismiss: () -> Unit, onSave: (MapsLocation.LatLng, String?) -> Unit) {
     var text by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
