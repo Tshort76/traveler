@@ -89,7 +89,8 @@ fun ActivitySheet(
     trip: Trip,
     target: ActivityTarget,
     onDismiss: () -> Unit,
-    onGoToDay: (String) -> Unit,
+    onGoToDay: ((String) -> Unit)?,
+    onUnschedule: (Edits.ItemRef) -> Unit,
     onPlace: (Activity, Placement?) -> Unit,
     onEdit: (Activity) -> Unit,
     onDeleted: (Activity) -> Unit,
@@ -132,21 +133,26 @@ fun ActivitySheet(
                     IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, "More for ${a.name}") }
                     DropdownMenu(more, onDismissRequest = { more = false }) {
                         DropdownMenuItem(text = { Text("Edit") }, onClick = { more = false; onEdit(a) })
-                        if (visit != null) {
+                        if (onGoToDay != null && visit != null) {
                             DropdownMenuItem(text = { Text("Open day") }, onClick = { more = false; onGoToDay(visit.date) })
                             DropdownMenuItem(text = { Text("Add another visit") }, onClick = { more = false; onPlace(a, null) })
                         }
-                        if (!booked && (a.booking == null || a.booking.isOnSite) && record == null) {
-                            DropdownMenuItem(text = { Text("Record reservation") }, onClick = { more = false; onBook(a, visit) })
-                        }
-                        listOf(USER_WONT_DO to "Won't do").forEach { (status, label) ->
-                            val on = a.userStatus == status
-                            DropdownMenuItem(text = { Text(if (on) "Not “${label.lowercase()}”" else "Mark “${label.lowercase()}”") }, onClick = {
+                        DropdownMenuItem(text = { Text(if (booked) "Edit reservation" else "Record reservation") },
+                            onClick = { more = false; onBook(a, visit) })
+                        if (visit != null && !booked) {
+                            DropdownMenuItem(text = { Text("Unschedule") }, onClick = {
                                 more = false
-                                session.edit(if (on) "Clear $label" else label) { Edits.setUserStatus(it, a.id, status.takeUnless { on }) }
+                                onUnschedule(Edits.ItemRef(visit.date, visit.item.id))
                             })
+                            DropdownMenuItem(text = { Text("Move to another day") }, onClick = { more = false; onPlace(a, visit) })
                         }
-                        DropdownMenuItem(text = { Text("Delete", color = MaterialTheme.colorScheme.error) }, onClick = { more = false; confirmDelete = true })
+                        val label = if (a.isWontDo) "Restore activity" else "Skip activity"
+                        DropdownMenuItem(text = { Text(label) }, onClick = {
+                            more = false
+                            session.edit(label) { Edits.setUserStatus(it, a.id, if (a.isWontDo) null else USER_WONT_DO) }
+                        })
+                        if (onGoToDay != null) DropdownMenuItem(text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            onClick = { more = false; confirmDelete = true })
                     }
                 }
             }
@@ -234,7 +240,7 @@ fun ActivitySheet(
             a.detail.forEach { Text(rich(it), style = MaterialTheme.typography.bodyLarge) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (a.isCustom) Pill("Your entry")
-                if (a.isWontDo) Pill("👎 Won't do") else starLabel(a.stars)?.let { Pill(it) }
+                if (a.isWontDo) Pill("Skipped") else starLabel(a.stars)?.let { Pill(it) }
                 if (a.dayTrip) Pill("Day trip")
                 a.outdoor?.let { Pill(if (it) "🌳 Outdoors" else "🏠 Indoors") }
                 if (a.booking?.isOnSite == true && !booked) Pill("Pay at the door")

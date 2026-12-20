@@ -524,7 +524,7 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
         }
     }
 
-    OverlayHost(session, trip, overlays, snackbar, onGoToDay = { if (it != date) navigator.day(trip.id, it) })
+    OverlayHost(session, trip, overlays, snackbar)
 }
 
 private data class BookingTarget(val existing: Commitment?)

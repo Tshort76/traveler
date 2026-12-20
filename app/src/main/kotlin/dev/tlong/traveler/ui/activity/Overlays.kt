@@ -54,16 +54,22 @@ fun OverlayHost(
     trip: Trip,
     overlays: Overlays,
     snackbar: SnackbarHostState,
-    onGoToDay: (String) -> Unit,
+    onGoToDay: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     fun undoable(message: String) = scope.launch { snackbar.offerUndo(session, message) }
+
+    fun unschedule(ref: Edits.ItemRef) {
+        overlays.detail = null
+        if (session.edit("Unschedule") { Edits.remove(it, ref) }) undoable("Activity unscheduled")
+    }
 
     overlays.detail?.let { target ->
         ActivitySheet(
             session, trip, target,
             onDismiss = { overlays.detail = null },
-            onGoToDay = { overlays.detail = null; onGoToDay(it) },
+            onGoToDay = onGoToDay?.let { go -> { date -> overlays.detail = null; go(date) } },
+            onUnschedule = ::unschedule,
             onPlace = { a, visit ->
                 overlays.place = PlaceRequest(a.id, visit?.let { Edits.ItemRef(it.date, it.item.id) }, visit?.date,
                     visit?.let { Slot.of(it.item.slot) }, visit?.item?.time)
@@ -106,8 +112,7 @@ fun OverlayHost(
             onDismiss = { overlays.place = null },
             onRemove = {
                 overlays.place = null
-                overlays.detail = null
-                if (req.move != null && session.edit("Unschedule") { Edits.remove(it, req.move) }) undoable("Unscheduled “${a.name}”")
+                req.move?.let(::unschedule)
             },
         ) { dates, slot, time, duration, following ->
             overlays.place = null
