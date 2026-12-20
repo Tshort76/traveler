@@ -393,12 +393,6 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
                         }
                         DropdownMenuItem(text = { Text("Activity…") }, onClick = { addMenu = false; picker = AddAt(Slot.ALLDAY, null) })
                         DropdownMenuItem(text = { Text("Booking…") }, onClick = { addMenu = false; booking = BookingTarget(null) })
-                        DropdownMenuItem(text = { Text("Work block") }, onClick = {
-                            addMenu = false
-                            val start = blocks.maxOfOrNull { minutesOf(it.end) ?: 0 } ?: (9 * 60)
-                            val b = WorkBlock(hhmm(start), hhmm(minOf(start + 120, END)))
-                            setBlocks(blocks + b, "Added work ${b.label}")
-                        })
                         if (day.ownNote == null) DropdownMenuItem(text = { Text("Note") }, onClick = { addMenu = false; editingNote = true })
                         DropdownMenuItem(text = { Text("Import day plan…") }, onClick = { addMenu = false; openDayPlan.launch(TRIP_MIME_TYPES) })
                         if (bookings.isNotEmpty()) DropdownMenuItem(text = { Text("This day's bookings") }, onClick = { addMenu = false; navigator.bookings(trip.id, date) })
@@ -478,7 +472,12 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
     }
 
     picker?.let { at ->
-        PoolPicker(trip, stay?.id, date, at, blocks, onDismiss = { picker = null }, onNew = {
+        PoolPicker(trip, stay?.id, date, at, blocks, onDismiss = { picker = null }, onWork = {
+            picker = null
+            val start = minutesOf(at.time) ?: 9 * 60
+            val block = WorkBlock(hhmm(start), hhmm(minOf(END, start + 120, start + (at.freeMinutes ?: 120))))
+            setBlocks(blocks + block, "Added work ${block.label}")
+        }, onNew = {
             picker = null
             overlays.newEntry = NewEntryRequest(stay?.id ?: trip.stays.first().id, date, at.slot)
         }) { a ->
@@ -613,7 +612,7 @@ private fun NoteCard(note: String?, editing: Boolean, onEdit: () -> Unit, onCanc
 /** What to add at a free time: what fits first, then the rest with why not, then what is planned, done or turned down. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PoolPicker(trip: Trip, stayId: String?, date: String, at: AddAt, work: List<WorkBlock>, onDismiss: () -> Unit, onNew: () -> Unit, onPick: (Activity) -> Unit) {
+private fun PoolPicker(trip: Trip, stayId: String?, date: String, at: AddAt, work: List<WorkBlock>, onDismiss: () -> Unit, onWork: () -> Unit, onNew: () -> Unit, onPick: (Activity) -> Unit) {
     var allStays by remember { mutableStateOf(false) }
     var tag by remember { mutableStateOf<String?>(null) }
     var outdoor by remember { mutableStateOf<Boolean?>(null) }
@@ -629,7 +628,10 @@ private fun PoolPicker(trip: Trip, stayId: String?, date: String, at: AddAt, wor
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Add to ${dayName(date)}" + (whenLabel?.let { ", $it" } ?: ""), style = MaterialTheme.typography.titleLarge)
             at.freeMinutes?.let { m -> Text("Free until ${hhmm((at.time?.let(::minutesOf) ?: 0) + m)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            TextButton(onClick = onNew, contentPadding = PaddingValues(horizontal = 0.dp)) { Text("+", style = MaterialTheme.typography.titleLarge) }
+            Row {
+                TextButton(onClick = onNew) { Text("New activity") }
+                TextButton(onClick = onWork) { Text("💻 Work block") }
+            }
             // Glyph chips for the types here, like the Bookings filters.
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 tags.forEach { t ->
