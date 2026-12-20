@@ -218,9 +218,7 @@ private fun Overview(session: TripSession, navigator: Navigator, initialTab: Int
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (tab == 0) TripHeading(trip) {
-                scope.launch { routeState.scrollToItem(1) }
-            }
+            if (tab == 0) TripHeading(trip)
             PrimaryTabRow(selectedTabIndex = tab) {
                 Tab(tab == 0, onClick = { tab = 0 }, text = { Text("Overview") })
                 // Red while lodging or travel is due to book this week; events have their own page.
@@ -384,7 +382,7 @@ private fun dateSpan(start: LocalDate, end: LocalDate): String = when {
 }
 
 @Composable
-private fun TripHeading(trip: Trip, onStays: () -> Unit) {
+private fun TripHeading(trip: Trip) {
     val nights = ChronoUnit.DAYS.between(trip.start, trip.end).toInt()
     val count = trip.destinations.size
     val dates = dateSpan(trip.start, trip.end) + if (trip.start.year == trip.end.year) " ${trip.end.year}" else ""
@@ -400,7 +398,6 @@ private fun TripHeading(trip: Trip, onStays: () -> Unit) {
                 if (demo) Text("DEMO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
         }
-        if (count > 0) TextButton(onClick = onStays) { Text("Stays ↓") }
     }
 }
 
