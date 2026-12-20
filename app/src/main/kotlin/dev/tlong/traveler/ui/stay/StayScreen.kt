@@ -5,6 +5,9 @@ import dev.tlong.traveler.ui.common.EarlierRow
 import dev.tlong.traveler.ui.common.FilterList
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Badge
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
+import dev.tlong.traveler.R
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.activity.compose.BackHandler
@@ -18,10 +21,6 @@ import dev.tlong.traveler.domain.Edits
 import dev.tlong.traveler.model.USER_WONT_DO
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import dev.tlong.traveler.domain.TAGS
 import dev.tlong.traveler.domain.categoryTag
 import dev.tlong.traveler.domain.ActivityLength
@@ -475,7 +474,10 @@ private fun PoolTab(trip: Trip, pool: List<Activity>, overlays: Overlays, select
     var length by rememberSaveable { mutableStateOf(ActivityLength.ANY) }
     var dayTrips by rememberSaveable { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    var order by rememberSaveable { mutableStateOf(PoolOrder.TYPE) }
+    val prefs = LocalContext.current.getSharedPreferences("activities", 0)
+    var order by remember {
+        mutableStateOf(PoolOrder.entries.find { it.name == prefs.getString("sort", null) } ?: PoolOrder.TYPE)
+    }
     val scheduled = remember(trip) { trip.days.flatMap { d -> d.plan.map { it.activityId to d.date } }.groupBy({ it.first }, { it.second }) }
     val tickets = remember(trip) { trip.activityTickets() }
     val done = remember(trip) { Edits.doneIds(trip) }
@@ -506,15 +508,18 @@ private fun PoolTab(trip: Trip, pool: List<Activity>, overlays: Overlays, select
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            OrderMenu(order) { order = it }
-            Spacer(Modifier.weight(1f))
             Text("${list.size}/${pool.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.weight(1f))
             IconButton(onClick = { showFilters = true }, modifier = Modifier.semantics {
                 contentDescription = if (active == 0) "Filters" else "Filters, $active active"
             }) {
                 BadgedBox(badge = { if (active > 0) Badge { Text("$active") } }) {
                     Icon(FilterList, null)
                 }
+            }
+            OrderMenu(order) {
+                order = it
+                prefs.edit().putString("sort", it.name).apply()
             }
         }
         LazyColumn(contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp)) {
@@ -592,32 +597,34 @@ private fun PoolTab(trip: Trip, pool: List<Activity>, overlays: Overlays, select
 private fun categoryLabel(tag: String) = if (tag.isEmpty()) "Other" else TAGS[tag]?.let { "$tag $it" } ?: tag
 
 private enum class PoolOrder(val label: String, val comparator: Comparator<Activity> = byRecommendation) {
-    TYPE("By type"),
+    TYPE("Type"),
     BEST("Best first"),
     SHORTEST("Shortest", compareBy { it.estimatedMinutes ?: Int.MAX_VALUE }),
     LONGEST("Longest", compareByDescending { it.estimatedMinutes ?: Int.MIN_VALUE }),
 }
 
-/** The order as a menu, like the Bookings list's. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun OrderMenu(order: PoolOrder, onChange: (PoolOrder) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { open = true }, contentPadding = PaddingValues(start = 0.dp, end = 4.dp)) {
-            Text(order.label)
-            Icon(Icons.Default.ArrowDropDown, contentDescription = "Change order")
-        }
-        DropdownMenu(open, onDismissRequest = { open = false }) {
-            PoolOrder.entries.forEach { o ->
-                DropdownMenuItem(
-                    text = { Text(o.label) }, onClick = { onChange(o); open = false },
-                    leadingIcon = { if (order == o) Icon(Icons.Default.Check, contentDescription = null) },
-                )
+    val colors = MaterialTheme.colorScheme
+    IconButton(onClick = { open = true }) {
+        Icon(painterResource(R.drawable.ic_grid_sort), "Sort by ${order.label}",
+            tint = if (order == PoolOrder.TYPE) colors.onSurfaceVariant else colors.primary)
+    }
+    if (open) ModalBottomSheet(onDismissRequest = { open = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            item { Text("Sort by", style = MaterialTheme.typography.titleMedium) }
+            items(PoolOrder.entries) { option ->
+                TextButton(onClick = { onChange(option); open = false }, modifier = Modifier.fillMaxWidth()) {
+                    Text(option.label, Modifier.weight(1f), color = if (order == option) colors.primary else colors.onSurface)
+                    if (order == option) Text("✓")
+                }
             }
         }
     }
 }
-
 
 @Composable
 private fun FilterGroup(title: String, options: List<Pair<String, String>>, selected: Set<String>, onChange: (Set<String>) -> Unit) {
