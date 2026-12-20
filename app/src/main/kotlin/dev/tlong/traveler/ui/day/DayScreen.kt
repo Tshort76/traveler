@@ -49,8 +49,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.ui.res.painterResource
+import dev.tlong.traveler.R
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -307,30 +308,54 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
     }
 
     fun goTo(offset: Int) { trip.days.getOrNull(dayIndex + offset)?.let { navigator.day(trip.id, it.date, replace = true) } }
-    // A sideways swipe anywhere on the day moves to the next or previous one, like the arrows.
+    // A sideways swipe anywhere on the day moves to the next or previous one.
     var swipe by remember { mutableFloatStateOf(0f) }
     val swipeThreshold = with(LocalDensity.current) { 96.dp.toPx() }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        local?.label() ?: date, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.semantics { contentDescription = local?.longLabel() ?: date },
-                    )
-                },
-                navigationIcon = { IconButton(onClick = { navigator.backFromDay(trip.id, backTo) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-                actions = {
-                    SaveIndicator(saveState, session::retrySave)
-                    IconButton(onClick = { goTo(-1) }, enabled = dayIndex > 0) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous day")
-                    }
-                    IconButton(onClick = { goTo(1) }, enabled = dayIndex in 0 until trip.days.lastIndex) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next day")
-                    }
-                },
-            )
+            var dayMenu by remember(date) { mutableStateOf(false) }
+            Column {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                local?.label() ?: date, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { contentDescription = local?.longLabel() ?: date },
+                            )
+                            if (local != null) stay?.zone?.takeIf { it != ZoneId.systemDefault() }?.let { zone ->
+                                val offset = local.atTime(12, 0).atZone(zone).offset.id.replace("Z", "")
+                                Text("UTC$offset", style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.semantics { contentDescription = "Times are ${shortZone(zone, local)}" })
+                            }
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { navigator.backFromDay(trip.id, backTo) }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { navigator.tripCalendar(trip.id) }) {
+                            Icon(painterResource(R.drawable.ic_overview), "Overview")
+                        }
+                        backTo?.let { id ->
+                            IconButton(onClick = { navigator.stay(trip.id, id) }) {
+                                Icon(Icons.Default.LocationOn, "Stay")
+                            }
+                        }
+                        if (day != null && local != null) Box {
+                            IconButton(onClick = { dayMenu = true }) { Icon(Icons.Default.MoreVert, "Day menu") }
+                            DropdownMenu(dayMenu, onDismissRequest = { dayMenu = false }) {
+                                DropdownMenuItem(text = { Text("Note") }, onClick = { dayMenu = false; editingNote = true })
+                                DropdownMenuItem(text = { Text("Import day plan…") }, onClick = { dayMenu = false; openDayPlan.launch(TRIP_MIME_TYPES) })
+                            }
+                        }
+                    },
+                )
+                SaveIndicator(saveState, session::retrySave)
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -356,27 +381,6 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
                 )
                 .graphicsLayer { translationX = swipe / 3 },
         ) {
-            var dayMenu by remember { mutableStateOf(false) }
-            Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Only when the stay's zone differs from the phone's: the offset alone.
-                stay?.zone?.takeIf { it != ZoneId.systemDefault() }?.let {
-                    Text("UTC" + it.rules.getOffset(local.atTime(12, 0).atZone(it).toInstant()).id.replace("Z", ""),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.semantics { contentDescription = "Times are ${shortZone(it, local)}" })
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { navigator.tripCalendar(trip.id) }) { Text("Trip calendar") }
-                backTo?.let { id ->
-                    TextButton(onClick = { navigator.stay(trip.id, id) }) { Text("Stay") }
-                }
-                Box {
-                    IconButton(onClick = { dayMenu = true }) { Icon(Icons.Default.MoreVert, "Day menu") }
-                    DropdownMenu(dayMenu, onDismissRequest = { dayMenu = false }) {
-                        DropdownMenuItem(text = { Text("Note") }, onClick = { dayMenu = false; editingNote = true })
-                        DropdownMenuItem(text = { Text("Import day plan…") }, onClick = { dayMenu = false; openDayPlan.launch(TRIP_MIME_TYPES) })
-                    }
-                }
-            }
             // Start one hour before the first block. Keep the toolbar fixed and preserve manual scrolling.
             val first = entries.minOfOrNull { it.span.start } ?: range.start
             val lead = (first - range.start - 60).coerceAtLeast(0)
