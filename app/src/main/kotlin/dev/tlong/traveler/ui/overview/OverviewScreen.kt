@@ -222,7 +222,7 @@ private fun Overview(session: TripSession, navigator: Navigator, initialTab: Int
                 scope.launch { routeState.scrollToItem(1) }
             }
             PrimaryTabRow(selectedTabIndex = tab) {
-                Tab(tab == 0, onClick = { tab = 0 }, text = { Text("Calendar & stays") })
+                Tab(tab == 0, onClick = { tab = 0 }, text = { Text("Overview") })
                 // Red while lodging or travel is due to book this week; events have their own page.
                 Tab(tab == 1, onClick = { tab = 1; focusStay = null }, text = { Text("Planning", color = if (due) MaterialTheme.colorScheme.error else Color.Unspecified) })
             }
