@@ -42,7 +42,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,7 +52,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -65,7 +64,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -94,14 +92,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.tlong.traveler.domain.isBooked
 import dev.tlong.traveler.data.TripSession
 import dev.tlong.traveler.domain.Edits
-import dev.tlong.traveler.domain.bookablesOn
 import dev.tlong.traveler.domain.PlacementIssue
 import dev.tlong.traveler.domain.activity
 import dev.tlong.traveler.domain.checkPlacement
 import dev.tlong.traveler.domain.day
 import dev.tlong.traveler.domain.longLabel
 import dev.tlong.traveler.domain.placementsOf
-import dev.tlong.traveler.domain.scheduledIds
 import dev.tlong.traveler.domain.label
 import dev.tlong.traveler.domain.shortZone
 import dev.tlong.traveler.domain.stayOf
@@ -117,7 +113,6 @@ import dev.tlong.traveler.domain.toDate
 import dev.tlong.traveler.domain.TAGS
 import dev.tlong.traveler.ui.common.SectionTitle
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.PaddingValues
 import dev.tlong.traveler.domain.window
 import dev.tlong.traveler.domain.workHoursOn
 import dev.tlong.traveler.domain.zone
@@ -125,7 +120,6 @@ import dev.tlong.traveler.model.Activity
 import dev.tlong.traveler.model.Commitment
 import dev.tlong.traveler.ui.common.openUrl
 import dev.tlong.traveler.model.Day
-import dev.tlong.traveler.model.DayKind
 import dev.tlong.traveler.model.ItemStatus
 import dev.tlong.traveler.model.PlanItem
 import dev.tlong.traveler.model.Slot
@@ -141,7 +135,6 @@ import dev.tlong.traveler.ui.activity.PlaceRequest
 import dev.tlong.traveler.ui.activity.dayName
 import dev.tlong.traveler.ui.activity.normalizeTime
 import dev.tlong.traveler.ui.activity.rememberOverlays
-import dev.tlong.traveler.ui.common.byRecommendation
 import dev.tlong.traveler.ui.common.marked
 import dev.tlong.traveler.ui.common.SaveIndicator
 import dev.tlong.traveler.ui.common.OutdoorFilter
@@ -264,8 +257,6 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
     // A travel day at the home airport has no itinerary to go back to.
     val backTo = stay?.takeIf { s -> trip.destinations.any { it.id == s.id } }?.id
     BackHandler { navigator.backFromDay(trip.id, backTo) }
-    var showTools by remember(date) { mutableStateOf(false) }
-    if (showTools && local != null) DayTools(session, trip, local) { showTools = false }
     var editingNote by remember(date) { mutableStateOf(false) }
     var picker by remember { mutableStateOf<AddAt?>(null) }
     var again by remember { mutableStateOf<Pair<Activity, AddAt>?>(null) }
@@ -347,7 +338,6 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
             Text("This date is not part of the trip.", Modifier.padding(padding).padding(16.dp))
             return@Scaffold
         }
-        val bookings = remember(trip, date) { trip.bookablesOn(date) }
         val (entries, range) = remember(trip, day, blocks) { calendarOf(trip, day, blocks) }
         val now = stay?.zone?.let { z -> java.time.ZonedDateTime.now(z).takeIf { it.toLocalDate() == local }?.let { it.hour * 60 + it.minute } }
 
@@ -366,9 +356,8 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
                 )
                 .graphicsLayer { translationX = swipe / 3 },
         ) {
-            var addMenu by remember { mutableStateOf(false) }
+            var dayMenu by remember { mutableStateOf(false) }
             Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                KindChip(DayKind.of(day.kind)) { k -> session.edit("Change day type") { Edits.setDayKind(it, date, k.key) } }
                 // Only when the stay's zone differs from the phone's: the offset alone.
                 stay?.zone?.takeIf { it != ZoneId.systemDefault() }?.let {
                     Text("UTC" + it.rules.getOffset(local.atTime(12, 0).atZone(it).toInstant()).id.replace("Z", ""),
@@ -376,26 +365,15 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
                         modifier = Modifier.semantics { contentDescription = "Times are ${shortZone(it, local)}" })
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { showTools = true }) { Text("Plan") }
-                IconButton(onClick = { navigator.tripCalendar(trip.id) }) { Icon(Icons.Default.DateRange, "Trip calendar") }
+                TextButton(onClick = { navigator.tripCalendar(trip.id) }) { Text("Trip calendar") }
+                backTo?.let { id ->
+                    TextButton(onClick = { navigator.stay(trip.id, id) }) { Text("Stay") }
+                }
                 Box {
-                    IconButton(onClick = { addMenu = true }) { Icon(Icons.Default.Add, "Add to this day") }
-                    DropdownMenu(addMenu, onDismissRequest = { addMenu = false }) {
-                        if (local == java.time.LocalDate.now(stay?.zone ?: ZoneId.systemDefault()) && dayIndex < trip.days.lastIndex) {
-                            DropdownMenuItem(text = { Text("Prepare for tomorrow") }, onClick = {
-                                addMenu = false
-                                navigator.prep(trip.id, local.plusDays(1))
-                            })
-                        }
-                        DropdownMenuItem(text = { Text("Prepare for this day") }, onClick = { addMenu = false; navigator.prep(trip.id, local) })
-                        backTo?.let { id ->
-                            DropdownMenuItem(text = { Text("Stay activities") }, onClick = { addMenu = false; navigator.stay(trip.id, id, tab = 1) })
-                        }
-                        DropdownMenuItem(text = { Text("Activity…") }, onClick = { addMenu = false; picker = AddAt(Slot.ALLDAY, null) })
-                        DropdownMenuItem(text = { Text("Booking…") }, onClick = { addMenu = false; booking = BookingTarget(null) })
-                        if (day.ownNote == null) DropdownMenuItem(text = { Text("Note") }, onClick = { addMenu = false; editingNote = true })
-                        DropdownMenuItem(text = { Text("Import day plan…") }, onClick = { addMenu = false; openDayPlan.launch(TRIP_MIME_TYPES) })
-                        if (bookings.isNotEmpty()) DropdownMenuItem(text = { Text("This day's bookings") }, onClick = { addMenu = false; navigator.bookings(trip.id, date) })
+                    IconButton(onClick = { dayMenu = true }) { Icon(Icons.Default.MoreVert, "Day menu") }
+                    DropdownMenu(dayMenu, onDismissRequest = { dayMenu = false }) {
+                        DropdownMenuItem(text = { Text("Note") }, onClick = { dayMenu = false; editingNote = true })
+                        DropdownMenuItem(text = { Text("Import day plan…") }, onClick = { dayMenu = false; openDayPlan.launch(TRIP_MIME_TYPES) })
                     }
                 }
             }
@@ -404,6 +382,7 @@ private fun DayContent(session: TripSession, date: String, navigator: Navigator)
             val lead = (first - range.start - 60).coerceAtLeast(0)
             val initial = with(LocalDensity.current) { (HOUR * (lead / 60f)).roundToPx() }
             val scroll = key(date) { rememberScrollState(initial) }
+            LaunchedEffect(editingNote) { if (editingNote) scroll.scrollTo(0) }
             Column(
                 Modifier.fillMaxWidth().weight(1f)
                     .onGloballyPositioned { c -> c.boundsInWindow().let { viewport = it.top..it.bottom } }
@@ -572,17 +551,6 @@ private fun ActionSheet(title: String, subtitle: String?, onDismiss: () -> Unit,
                 Text(label, style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(horizontal = 24.dp).wrapContentHeight(Alignment.CenterVertically))
             }
-        }
-    }
-}
-
-@Composable
-private fun KindChip(kind: DayKind, onPick: (DayKind) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        FilterChip(selected = kind != DayKind.PLAN, onClick = { open = true }, label = { Text(kind.label) })
-        DropdownMenu(open, onDismissRequest = { open = false }) {
-            DayKind.entries.forEach { k -> DropdownMenuItem(text = { Text(k.label) }, onClick = { open = false; onPick(k) }) }
         }
     }
 }
